@@ -10,7 +10,7 @@ permalink: "/038_mobilenets-efficient-cnns/"
 - **Paper:** [MobileNets: Efficient Convolutional Neural Networks for Mobile Vision Applications](https://arxiv.org/abs/1704.04861)
 - **Authors:** Andrew G. Howard, Menglong Zhu, Bo Chen, Dmitry Kalenichenko, Weijun Wang, Tobias Weyand, Marco Andreetto, Hartwig Adam
 - **Lab, year:** Google, 2017 (arXiv preprint)
-- **Video:** YouTube Short coming on 28 Nov 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/vDNb0EnH2FU) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
