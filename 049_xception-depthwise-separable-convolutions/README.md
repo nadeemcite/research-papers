@@ -61,8 +61,6 @@ The small Xception has **97,422** parameters and the Inception-style network **3
 
 After 3 epochs, the small Xception reached **64.80%** test accuracy and the Inception-style network **67.22%**. So in this short run the Xception was smaller but **less accurate**, by 2.42 points. Both were still improving when training stopped, so this does not show the paper's result.
 
-An earlier version of this notebook said the two networks had the same parameter budget and trained for 15 epochs, although its own output showed 3.73 times as many parameters and 3 epochs.
-
 ## Influence
 
 OpenAlex lists about 24,400 citations ([24,405 when checked on 28 November 2026](https://openalex.org/W2531409750)). An open-source implementation ships in [Keras Applications](https://keras.io/api/applications/xception/), as the paper itself notes (Section 3), and in [TensorFlow](https://www.tensorflow.org/api_docs/python/tf/keras/applications/Xception). The [MobileNets](https://arxiv.org/abs/1704.04861) paper cites it as showing how to scale up depthwise separable filters to beat Inception V3 (its Section 2), and [MobileNetV2](https://arxiv.org/abs/1801.04381) cites it among the efficient architectures built on depthwise separable convolutions (its Section 3.1).
