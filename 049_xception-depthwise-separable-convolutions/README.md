@@ -10,7 +10,7 @@ permalink: "/049_xception-depthwise-separable-convolutions/"
 - **Paper:** [Xception: Deep Learning with Depthwise Separable Convolutions](https://arxiv.org/abs/1610.02357)
 - **Authors:** François Chollet
 - **Lab, year:** Google, 2017 ([CVPR 2017](https://openaccess.thecvf.com/content_cvpr_2017/html/Chollet_Xception_Deep_Learning_CVPR_2017_paper.html))
-- **Video:** YouTube Short coming on 29 Nov 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/XSjSfgGBiPw) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
