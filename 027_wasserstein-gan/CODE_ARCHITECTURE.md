@@ -7,92 +7,79 @@ nav_order: 1
 
 ## Overview
 
-This notebook implements Wasserstein GAN from scratch using PyTorch, training on a toy 2D distribution (a 2D Gaussian ring/mixture) to demonstrate the key properties of the WGAN algorithm: stable critic loss that correlates with sample quality, and the effect of weight clipping to enforce the Lipschitz constraint.
+The notebook implements the WGAN algorithm (the paper's Algorithm 1) from scratch in PyTorch on a toy 2D data set, a ring of 8 Gaussians. It tracks the critic's estimate of the Wasserstein distance and how close the samples are to the 8 modes, then trains a standard GAN on the same data and tracks its estimate of the Jensen-Shannon divergence the same way. It runs on a GPU if there is one (the saved run used a Tesla T4).
 
 ## Section-by-Section Breakdown
 
-### 1. Imports & Setup
-- `torch`, `torch.nn`, `torch.optim` for model and training
-- `numpy` for data generation
-- `matplotlib.pyplot` for visualization
-- Set random seeds for reproducibility
-- Detect CUDA device
+### 1. Setup & Imports
+- PyTorch, NumPy, matplotlib; nothing is installed
+- Seed 42; `CUBLAS_WORKSPACE_CONFIG` set before importing torch, cuDNN deterministic, `torch.use_deterministic_algorithms(True, warn_only=True)`
+- Figures as JPEG at 80 dpi; on Kaggle an `atexit` hook copies the executed notebook to `executed_solution.ipynb`
 
 ### 2. Toy Data Distribution
-- **Real distribution:** 2D Gaussian mixture arranged in a ring (8 modes around a circle)
-- This is a classic toy problem where vanilla GANs often suffer from mode collapse
-- `sample_real(n)` returns n samples from the ring distribution
-- Visualize the real distribution with a scatter plot
+- 8 mode centres on a circle of radius 2; `sample_real(n)` picks a mode at random and adds Gaussian noise with standard deviation 0.02
+- `mode_distances(samples)`: distance from each sample to each mode centre, shape `[n, 8]`
+- `quality(samples)`: mean distance to the nearest mode, share of samples within 0.1 of a mode, and modes covered (more than 5 samples within 0.5)
+- Plots 2,000 real samples and prints their quality (0.025, 100%, 8/8)
 
 ### 3. Generator Network
-- **Architecture:** 2-layer MLP (latent_dim=2 → hidden=128 → output_dim=2)
-- Input: noise vector z ~ N(0, I) of dimension 2
-- Output: 2D point (x, y)
-- LeakyReLU activations, final layer has Tanh (to bound output range)
-- Simple enough to train fast, expressive enough to learn the ring
+- **`Generator`**: Linear(2→128) → LeakyReLU(0.2) → Linear(128→128) → LeakyReLU(0.2) → Linear(128→2) → Tanh, output × 3; 17,154 parameters
 
-### 4. Critic Network (Discriminator without sigmoid)
-- **Architecture:** 2-layer MLP (input_dim=2 → hidden=128 → 1)
-- Input: 2D point
-- Output: scalar score (real-valued, NO sigmoid)
-- LeakyReLU activations
-- This is the key difference from vanilla GAN: outputs a real-valued function f(x), not a probability
+### 4. Critic Network
+- **`Critic`**: the same MLP shape with a single real-valued output and no sigmoid; 17,025 parameters
 
-### 5. WGAN Training Loop
-- **Hyperparameters:**
-  - `n_critic = 5` (critic updates per generator update)
-  - `lr = 5e-5` (learning rate, low as specified in the paper)
-  - `clip_value = 0.01` (weight clipping bound)
-  - `n_iterations = 3000` (total generator iterations)
-  - `batch_size = 256`
-- **Critic update step:**
-  1. Sample real batch and noise
-  2. Generate fake batch
-  3. Compute critic loss = mean(critic(fake)) - mean(critic(real))
-  4. Backprop and step optimizer (maximize critic score on real, minimize on fake)
-  5. **Clamp all critic parameters to [-clip_value, clip_value]** ← this enforces Lipschitz
-- **Generator update step (every n_critic iterations):**
-  1. Sample noise
-  2. Generate fake batch
-  3. Compute generator loss = -mean(critic(fake))
-  4. Backprop and step optimizer
+### 5. WGAN Training Loop (Algorithm 1)
+- `N_CRITIC = 5`, `CLIP_VALUE = 0.01`, `LR = 5e-5`, `BATCH_SIZE = 64`: the paper's defaults
+- `optim.RMSprop` for both networks, as in Algorithm 1 (the paper found Adam unstable at times, Section 4.2)
+- 100 critic steps during the first 25 generator iterations and every 500, as in the authors' released code
+- Each critic step: loss = mean(critic(fake)) − mean(critic(real)), RMSProp step, clamp all critic weights to [−0.01, 0.01]
+- Generator step: loss = −mean(critic(fake))
+- `N_ITERATIONS = 10000` generator iterations; every 250, right after the critic update, `evaluate_wgan()` computes mean(critic(real)) − mean(critic(fake)) on 4,096 fresh points of each kind and the quality measures; samples are saved at iterations 0, 500, 1000, 2500, 5000 and 10000
 
-### 6. Monitoring & Visualization
-- Record critic loss and generator loss at each generator step
-- Plot the loss curves to show the critic loss is meaningful (decreasing, correlating with quality)
-- At several checkpoints, plot generated samples vs real samples as scatter plots
-- Show how generated distribution evolves from random blob → ring shape
+### 6. Results
+- **6.1** The critic's estimate and the mean distance to the nearest mode on two axes, and their Spearman rank correlation (`spearman()`) over all 41 evaluation points
+- **6.2** Generated vs real samples at the six saved iterations
 
-### 7. Analysis: WGAN vs Vanilla GAN Loss Behavior
-- Compare the WGAN critic loss with a vanilla GAN discriminator loss on the same setup
-- Show that vanilla GAN loss saturates (stays near 0 or log(2)) while WGAN loss provides a smooth gradient signal
-- Plot the correlation between critic loss and a sample quality metric (e.g., mean distance of generated samples to nearest real mode)
+### 7. Comparison: Standard GAN
+- **`Discriminator`**: the critic's MLP with a sigmoid output
+- Same generator initialisation (seed 42), Adam (learning rate 2e-4, β1 = 0.5), batch size 64, one discriminator step per generator step, generator loss −log D(G(z))
+- Every 250 iterations, `evaluate_vanilla()` records the JS estimate ½·(E[log D(real)] + E[log(1 − D(fake))]) + log 2, as in the paper's Figure 4, and the quality measures
+- **7.1** Both training signals next to the mean distance, with their Spearman correlations
+- **7.2** Final samples of both models next to real ones, and a table of the quality measures
+
+### 8. What the Paper Found
+- The paper's findings with section and figure references, labelled as not reproduced here
+
+### 9. Summary
+- `### What the run above shows` with the saved run's numbers
 
 ## Key Functions/Classes
 
 | Component | Description |
 |-----------|-------------|
-| `Generator(nn.Module)` | 2-layer MLP mapping latent z → 2D point |
-| `Critic(nn.Module)` | 2-layer MLP mapping 2D point → scalar score |
-| `sample_real(n)` | Samples n points from the 2D ring distribution |
-| `train_wgan()` | Main training loop implementing the WGAN algorithm |
-| `plot_samples()` | Scatter plot of real vs generated samples |
-| `plot_losses()` | Plot critic and generator loss curves |
+| `sample_real(n)` | Samples n points from the 8-mode ring |
+| `quality(samples)` | Mean distance to the nearest mode, share within 0.1, modes covered |
+| `Generator` | MLP from 2D noise to a 2D point |
+| `Critic` | MLP from a 2D point to a real-valued score (no sigmoid) |
+| `Discriminator` | MLP from a 2D point to a probability (for the standard GAN) |
+| `evaluate_wgan()` | Critic estimate and generated samples on 4,096 points |
+| `evaluate_vanilla()` | JS estimate and generated samples on 4,096 points |
+| `spearman(a, b)` | Rank correlation between two series |
 
 ## Data Flow / Shapes
 
 ```
-Noise z: [batch, 2]  →  Generator  →  fake data: [batch, 2]
-Real data: [batch, 2]  →  Critic  →  real scores: [batch, 1]
-Fake data: [batch, 2]  →  Critic  →  fake scores: [batch, 1]
-Critic loss = mean(fake_scores) - mean(real_scores)  →  scalar
-Generator loss = -mean(fake_scores)  →  scalar
+Noise z: [64, 2]  →  Generator  →  fake: [64, 2]
+Real:    [64, 2]  →  Critic     →  scores: [64, 1]
+Fake:    [64, 2]  →  Critic     →  scores: [64, 1]
+Critic loss    = mean(fake scores) − mean(real scores)   (then clip weights to ±0.01)
+Generator loss = −mean(critic(fake))
 ```
 
 ## Deliberate Simplifications vs Full Paper
 
-1. **Toy 2D distribution instead of images:** The paper uses LSUN Bedrooms and CIFAR-10. We use a 2D Gaussian ring for fast training and clear visualization. The WGAN algorithm is identical.
-2. **Small MLPs instead of DCGAN architecture:** The paper uses DCGAN-style convolutional networks. We use simple 2-layer MLPs suitable for 2D data.
-3. **RMSProp replaced with Adam:** The original paper recommends RMSProp; we use Adam with low lr (a common modern practice that works equally well for toy problems).
-4. **No inception score / FID evaluation:** We use visual inspection and loss correlation instead, which is more appropriate for 2D toy data.
-5. **Fixed weight clipping:** We use the original weight clipping method (c=0.01) rather than the gradient penalty from WGAN-GP, since the purpose is to demonstrate the original WGAN algorithm.
+1. **Toy data:** a 2D ring of 8 Gaussians instead of 64×64 LSUN bedroom images (Section 4.1).
+2. **Small networks:** MLPs with two hidden layers of 128 units instead of DCGAN networks or 4-layer MLPs with 512 units (Sections 4.2 and 4.3).
+3. **Short training:** 10,000 generator iterations; the WGAN stopped improving at a mean distance of about 0.42 from the modes.
+4. **Baseline settings:** the standard GAN uses Adam with learning rate 2e-4, the usual DCGAN settings, not the WGAN's RMSProp settings, so the two models differ in more than the loss.
+5. **Simple quality measures:** distance to the nearest mode and modes covered, instead of looking at image samples.
