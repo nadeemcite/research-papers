@@ -10,7 +10,7 @@ permalink: "/027_wasserstein-gan/"
 - **Paper:** [Wasserstein GAN](https://arxiv.org/abs/1701.07875)
 - **Authors:** Martin Arjovsky, Soumith Chintala, Léon Bottou
 - **Lab, year:** Courant Institute (NYU) / Facebook AI Research, 2017 ([ICML 2017](https://proceedings.mlr.press/v70/arjovsky17a.html))
-- **Video:** YouTube Short coming on 30 Nov 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/Sa8OPnOLInk) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
