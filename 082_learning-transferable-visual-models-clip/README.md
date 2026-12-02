@@ -4,66 +4,66 @@ nav_order: 83
 permalink: "/082_learning-transferable-visual-models-clip/"
 ---
 # Learning Transferable Visual Models From Natural Language Supervision (CLIP)
+![CLIP banner](../assets/banners/082.jpg)
 [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/082-learning-transferable-visual-models-clip)
 
-
-**arXiv:** https://arxiv.org/abs/2103.00020
-
-**Authors:** Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, Gretchen Krueger, Ilya Sutskever (OpenAI)
-
-**Year:** 2021
+- **Paper:** [Learning Transferable Visual Models From Natural Language Supervision](https://arxiv.org/abs/2103.00020)
+- **Authors:** Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, Gretchen Krueger, Ilya Sutskever
+- **Lab, year:** OpenAI, 2021
+- **Video:** YouTube Short coming on 3 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
-CLIP (Contrastive Language–Image Pre-training) introduces a radically simple yet powerful approach to learning visual representations: instead of training a classifier on a fixed set of categories, CLIP trains a dual encoder — an image encoder and a text encoder — to align matching image–caption pairs in a shared embedding space using a contrastive loss (InfoNCE). Trained on 400 million (image, text) pairs scraped from the internet, CLIP achieves zero-shot transfer to over 30 downstream benchmarks, matching ResNet-50's ImageNet accuracy without seeing a single ImageNet training example. After pre-training, classification becomes a text-prompt problem: encode the image and a set of text prompts like "a photo of a dog", "a photo of a cat", and pick the nearest text embedding. This approach bridges natural language and vision in a way that generalizes to arbitrary visual concepts described in words.
+CLIP (Contrastive Language–Image Pre-training) learns to see from text found on the internet instead of from a fixed list of labels. It has two parts: an **image encoder** and a **text encoder**. Both turn their input into a vector in the same embedding space. During training, CLIP gets a batch of (image, text) pairs and learns to give each image the highest similarity with its own text.
 
-## Core Idea
-
-The key insight is that natural language provides a much richer supervision signal than fixed class labels. A caption like "a photo of my golden retriever catching a frisbee at the beach" contains far more information than the label "dog". CLIP exploits this by learning to match images with their corresponding text descriptions in a shared 512-dimensional (or 256/64 in smaller variants) embedding space.
-
-**Contrastive Learning:** Given a batch of N (image, text) pairs, CLIP computes an N×N matrix of cosine similarities between all image and text embeddings. The loss maximizes the diagonal (matching pairs) while minimizing off-diagonal (mismatched pairs) using symmetric cross-entropy — essentially a symmetric InfoNCE loss.
-
-**Architecture:**
-- **Image encoder:** ResNet-50/101 or Vision Transformer (ViT-B/32, ViT-B/16, ViT-L/14)
-- **Text encoder:** Transformer with 12 layers, 512 width, 8 heads (for the base model)
-- Both encoders project their outputs to a shared embedding dimension via a linear projection head
-
-**Zero-shot Classification:** To classify an image, encode it alongside text prompts for each class (e.g., "a photo of a {class}"). The predicted class is the one whose text embedding has the highest cosine similarity to the image embedding.
-
-## Key Method Details Relevant to the Code
-
-1. **Dual encoder architecture** — separate image and text encoders that map to a shared embedding space
-2. **Learnable temperature** — a log-scale temperature parameter τ controls the sharpness of the softmax in the contrastive loss
-3. **Symmetric contrastive loss** — cross-entropy applied in both directions (image→text and text→image)
-4. **Prompt engineering** — zero-shot performance depends on prompt templates ("a photo of a {}")
-5. **Large-scale training** — the paper uses 400M pairs; our toy implementation uses a small synthetic dataset
+The paper trains CLIP on 400 million (image, text) pairs collected from the internet (Section 2.2). After training, CLIP can classify images without any training examples for the task: you write the class names as text (for example "a photo of a dog"), and CLIP picks the text that best matches the image (Section 3.1.2). This way the best CLIP model reaches 76.2% top-1 accuracy on ImageNet, matching the original ResNet-50 without using any of ImageNet's 1.28 million labeled training images (Section 3.1.3, Table 1).
 
 ## What Problem Does It Solve
 
-Imagine you have a robot that can recognize cats, dogs, and cars because you showed it thousands of labeled pictures. But now you want it to recognize elephants — and you'd have to go collect thousands of elephant photos, label them, and retrain the whole robot. That's how old AI worked: every new thing meant a lot of new labeled data and retraining.
+A normal image classifier learns a fixed set of classes, such as the 1,000 ImageNet classes. To recognise a new kind of object, you must collect and label new pictures and train again.
 
-CLIP solves this by teaching the robot to understand *language* alongside *pictures*. Instead of just learning "this is a cat," it learns "this picture matches the sentence 'a fluffy orange cat sitting on a windowsill.'" So when you want the robot to recognize elephants, you just *tell* it in words: "Show me pictures of an elephant." No new training needed! It's like teaching someone to read a dictionary instead of memorizing flashcards — once they can connect words to images, they can recognize anything you can describe.
+CLIP learns from pictures together with the words people wrote next to them. Because it connects pictures to language, you can ask it about new classes just by writing their names. It is like learning to read a picture dictionary instead of memorising a stack of flashcards: once you can connect words to pictures, you can look up words you have not been tested on.
+
+## Core Idea
+
+- **Learn from natural language:** text that comes with images on the internet is a much larger and richer source of supervision than hand-made class labels (Sections 1 and 2.2).
+- **Contrastive, not predictive:** an earlier version tried to predict the exact words of each caption. This was slow, so CLIP only predicts *which* text in the batch belongs to which image. In Figure 2 this contrastive objective was 4 times more efficient than predicting a bag of words, which was itself 3 times more efficient than a transformer language model (Section 2.3).
+- **Shared embedding space:** both encoders map into a shared embedding space (512-d for ViT-B/32, Table 20). For N pairs in a batch, CLIP raises the cosine similarity of the N real pairs and lowers it for the N² − N wrong pairings, with a symmetric cross-entropy loss (Section 2.3, Figure 3).
+- **Zero-shot classification:** the class names, written as text, become the weights of a classifier, so no task-specific training is needed (Section 3.1.2).
+
+## Key Method Details
+
+- **Encoders:** the image encoder is a modified ResNet or a Vision Transformer; the text encoder is a 63M-parameter, 12-layer, 512-wide Transformer with 8 attention heads (Section 2.4).
+- **Linear projections:** each encoder's output goes through a single linear projection into the shared space; there is no non-linear projection head (Section 2.3).
+- **Learned temperature:** the temperature that scales the similarities is learned during training. It starts at the equivalent of 0.07 and is clipped so the logits are never scaled by more than 100 (Sections 2.3 and 2.5).
+- **Training:** 32 epochs with Adam, decoupled weight decay and a cosine learning-rate schedule, with a minibatch of 32,768 pairs. The largest ResNet took 18 days on 592 V100 GPUs (Section 2.5).
+- **Prompts:** writing "A photo of a {label}." instead of just the class name helps; ensembling 80 prompts and prompt engineering together improve ImageNet accuracy by almost 5% (Section 3.1.4).
+- **Limitations:** CLIP is weak on fine-grained classes (car models, flower species, aircraft variants), on abstract tasks such as counting objects, and on data very unlike its training data, such as handwritten MNIST digits, where it reaches only 88% (Section 6).
+
+### Simplifications in This Notebook
+
+- **Tiny synthetic data:** 800 training pictures (32×32) of 3 shapes in 6 colours, so only 18 different captions, instead of 400 million (image, text) pairs from the internet.
+- **Tiny encoders:** a 3-layer MLP image encoder and a character-level, 1-layer GRU text encoder, both ending in a 128-d embedding (1,855,745 parameters in total), instead of a ResNet or Vision Transformer and a 12-layer Transformer with a 512-d space for ViT-B/32.
+- **Short, small-batch training:** batches of 64 for 20 epochs with Adam, instead of batches of 32,768 for 32 epochs.
+- **Easy "zero-shot" test:** the 18 prompts used for classification are exactly the training captions, and there is no prompt ensembling.
+
+### What the Notebook Result Shows
+
+- **Training worked:** the contrastive loss fell from 4.0918 after the first epoch (close to ln(64) ≈ 4.159, random guessing in a batch of 64) to 1.3982 after 20 epochs, and the learned temperature rose from 14.29 to 16.42. With only 18 captions, a batch holds many identical captions, so the loss cannot reach 0.
+- **"Zero-shot" accuracy was 100% (200/200)**, but the prompts are the training captions, so this only shows that the model matches pictures to captions it has seen. It does not show the paper's transfer to new datasets.
+- **Loss check:** equal logits give exactly ln(4) = 1.386 for 4 pairs, as expected.
 
 ## Influence
 
-CLIP became one of the most influential papers in multimodal AI:
-- **Foundation for generative models:** DALL-E, Stable Diffusion, and Midjourney all use CLIP's text encoder to guide image generation
-- **Open-vocabulary detection & segmentation:** GroundingDINO, SAM (Segment Anything) leverage CLIP-like alignment
-- **CLIP embeddings as a universal signal:** used in retrieval, classification, clustering, and even robotics
-- **Sparked the multimodal foundation model era:** Flamingo, BLIP, LLaVA, and GPT-4V all build on CLIP's vision-language alignment paradigm
-- **OpenAI released model weights** publicly, enabling widespread adoption
-
-**Kaggle:** [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/082-learning-transferable-visual-models-clip)
+OpenAlex lists about 65,500 citations ([65,539 when checked on 2 December 2026](https://openalex.org/W3135367836)). OpenAI released the code and trained models on [GitHub](https://github.com/openai/CLIP). CLIP became a building block of text-to-image models: [DALL-E 2](https://arxiv.org/abs/2204.06125) generates images from CLIP image embeddings, and [Stable Diffusion v1](https://github.com/CompVis/stable-diffusion) uses a frozen CLIP ViT-L/14 text encoder to condition on text prompts. Open re-implementations such as [OpenCLIP](https://github.com/mlfoundations/open_clip) train CLIP models on public data.
 
 ---
 
 ## Resources
 
-**Kaggle Notebook:** [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/082-learning-transferable-visual-models-clip)
-
 | File | Description |
 |------|-------------|
 | [README.md](README.md) | This overview — a 5-minute read covering the paper's summary, core idea, key method details, influence, and a plain-English explanation of the problem it solves |
-| [solution.ipynb](https://nbviewer.org/github/nadeemcite/research-papers/blob/main/082_learning-transferable-visual-models-clip/solution.ipynb) | Complete from-scratch PyTorch implementation of the paper's architecture, with training loops, visualizations, and worked examples |
+| [solution.ipynb](https://nbviewer.org/github/nadeemcite/research-papers/blob/main/082_learning-transferable-visual-models-clip/solution.ipynb) | From-scratch PyTorch implementation of a tiny CLIP (MLP image encoder, GRU text encoder, contrastive loss) on synthetic coloured shapes, with a zero-shot classification demo |
 | [CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md) | Section-by-section breakdown of the notebook — what each cell does, data flow, tensor shapes, and key design decisions |
-| [TALK.md](TALK.md) | Press coverage, blog posts, interview Q&A, citations, and common misconceptions about the paper |
+| [TALK.md](TALK.md) | Press coverage, Q&A (answers from the paper), citations, and common misconceptions about the paper |

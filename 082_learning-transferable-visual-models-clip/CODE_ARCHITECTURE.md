@@ -7,103 +7,87 @@ nav_order: 1
 
 ## Overview
 
-This notebook implements a simplified CLIP model from scratch in PyTorch, following the core ideas from the paper. It trains a dual image–text encoder with a contrastive loss on a small synthetic dataset of paired simple images and text descriptions, then demonstrates zero-shot classification via text prompts.
+The notebook builds a very small CLIP from scratch in PyTorch. An MLP image encoder and a GRU text encoder map 32×32 pictures of coloured shapes and their captions into a shared 128-d space. They are trained with the paper's symmetric contrastive loss on 800 pairs for 20 epochs. Then 200 test pictures are classified by comparing them with the 18 possible captions. These captions are the same ones used in training, so this "zero-shot" test is much easier than the paper's. The model is tiny and runs on a CPU.
 
-## Section-by-Section Breakdown
+## Notebook Structure
 
 ### 1. Setup & Imports
-- Standard PyTorch imports, torchvision for simple image generation
-- Device selection (GPU if available, else CPU)
-- Reproducibility (random seed)
+- PyTorch, NumPy, matplotlib, PIL and scikit-learn (t-SNE); nothing is installed
+- Seed 42 for `random`, NumPy and torch; `CUBLAS_WORKSPACE_CONFIG` set before importing torch, cuDNN deterministic, `torch.use_deterministic_algorithms(True, warn_only=True)`
+- Figures as JPEG at 80 dpi; on Kaggle an `atexit` hook and a small background process copy the executed notebook to `executed_solution.ipynb`
 
-### 2. Synthetic Dataset Generation
-- Creates a small dataset of simple geometric images (colored shapes: circles, squares, triangles in various colors)
-- Each image is paired with a text caption like "a red circle" or "a blue square"
-- Generates ~2000 training pairs and ~400 test pairs
-- Custom `Dataset` class returning (image_tensor, caption_string, label)
+### 2. Synthetic Dataset (`ShapeDataset`)
+- `draw_shape()` draws a circle, square or triangle in one of 6 colours on a white 32×32 picture (`IMG_SIZE = 32`)
+- `add_jitter()` adds pixel noise (±10) and a random shift of up to 2 pixels
+- Caption `"a {color} {shape}"`, so there are only 18 different captions
+- **800 training pairs and 200 test pairs**, drawn at random; a grid of 10 samples is shown
 
-### 3. Text Tokenizer (Character-Level)
-- Simple character-level tokenizer mapping each character to an integer ID
-- Vocabulary built from all unique characters in the caption set
-- Pads/truncates captions to a fixed length (e.g., 20 tokens)
-- This avoids needing a large pretrained tokenizer (deliberate simplification)
+### 3. Character-Level Tokenizer (`CharTokenizer`)
+- Maps each character to an integer (0 is padding); vocabulary size 20
+- Captions are padded or cut to `MAX_LEN = 20`
+- `collate_fn` returns images, token ids, caption strings and labels
+- Batch size 64: 12 training batches (`drop_last=True`, seeded shuffling) and 4 test batches
 
-### 4. Image Encoder
-- A small CNN: 3 conv blocks (Conv2d → ReLU → MaxPool) → flatten → linear projection
-- Input: 3×64×64 images
-- Output: 256-dimensional embedding
-- Projects to shared embedding space via final linear layer
+### 4. Image Encoder (`ImageEncoder`)
+- Flatten (3×32×32 = 3,072) → Linear 512 → ReLU → Linear 256 → ReLU → Linear 128
+- 1,737,600 parameters
 
-### 5. Text Encoder
-- A small Transformer encoder: token embedding → positional embedding → 2 TransformerEncoderLayers → mean pooling → linear projection
-- Input: tokenized caption (batch × seq_len)
-- Output: 256-dimensional embedding (same dimension as image encoder)
-- Mean pooling over the sequence dimension to get a single vector per caption
+### 5. Text Encoder (`TextEncoder`)
+- `nn.Embedding(20, 128)` → 1-layer `nn.GRU(128, 128)` → last hidden state → `nn.Linear(128, 128)`
+- 118,144 parameters
 
-### 6. CLIP Model (Combining Both Encoders)
-- `CLIPModel` class wraps both encoders
-- Computes L2-normalized image and text embeddings
-- Returns the cosine similarity matrix (batch_size × batch_size)
-- Learnable temperature parameter `logit_scale` (initialized to log(1/0.07) as in paper)
+### 6. CLIP Model (`CLIPModel`)
+- L2-normalises both embeddings and returns `logits_per_image = scale · image_emb @ text_embᵀ` and its transpose
+- Learnable `logit_scale` initialised to log(1/0.07), so the scale starts at 14.29; the scale is clipped at 100
+- 1,855,745 parameters in total
 
-### 7. Contrastive Loss (InfoNCE)
-- Given the similarity matrix, the loss is symmetric cross-entropy:
-  - For each image, the correct caption should have the highest similarity (row-wise softmax)
-  - For each caption, the correct image should have the highest similarity (column-wise softmax)
-  - Loss = (loss_image + loss_text) / 2
-- Targets are the diagonal indices (0, 1, 2, ..., N-1)
+### 7. Contrastive Loss (`contrastive_loss`)
+- Cross-entropy over rows (image → caption) and over columns (caption → image) with targets 0…N−1, averaged
+- Check: equal logits give exactly ln(4) for a 4×4 matrix; random logits give a different value
 
 ### 8. Training Loop
-- Adam optimizer, learning rate 1e-3
-- Batch size 64
-- Trains for 30 epochs (deliberately small for Kaggle GPU runtime)
-- Prints loss every 5 epochs
-- Stores loss history for plotting
+- Adam, learning rate 1e-3, **20 epochs**
+- Prints the loss and the temperature (scale) after epoch 1 and every 4 epochs; keeps the loss of every epoch
 
 ### 9. Training Visualization
-- Plots the contrastive loss curve over epochs
-- Shows the loss decreasing, indicating the model is learning to align image–text pairs
+- Loss curve over the 20 epochs
 
-### 10. Zero-Shot Classification Demo
-- Creates a set of class prompts: "a red circle", "a blue square", "a green triangle", etc.
-- Encodes all text prompts to get text embeddings
-- For test images, encodes them and computes cosine similarity to all text prompts
-- Predicts the class with highest similarity
-- Prints accuracy and shows a few example predictions
+### 10. "Zero-Shot" Classification (`zero_shot_classify`)
+- Encodes the 18 prompts `"a {color} {shape}"` and the 200 test pictures, and predicts the most similar prompt
+- Prints the accuracy; the prompts are exactly the training captions
+- Shows 10 random test pictures with predicted and true labels
 
 ### 11. Embedding Space Visualization
-- Uses t-SNE to project the 256-dim embeddings to 2D
-- Plots image embeddings colored by their true class
-- Shows that CLIP embeddings cluster by semantic category, not just pixel similarity
+- t-SNE (perplexity 25) of the 200 normalised 128-d test image embeddings, coloured by class
 
-## Key Functions/Classes
+### 12. Similarity Heatmap
+- Scaled similarity matrix for the first test batch (64 × 64)
+- For the first 8 pictures, prints the best-matching caption and marks it OK when its **text** equals the picture's own caption (many pictures in a batch share a caption)
 
-| Component | Purpose |
-|-----------|---------|
-| `ShapeDataset` | Generates synthetic image–caption pairs (colored shapes) |
-| `char_tokenizer` | Character-level tokenization + padding |
-| `ImageEncoder` | Small CNN that maps images → 256-dim embedding |
-| `TextEncoder` | Small Transformer that maps text → 256-dim embedding |
-| `CLIPModel` | Wraps both encoders, computes similarity matrix with temperature |
-| `contrastive_loss` | Symmetric InfoNCE loss (cross-entropy on diagonal) |
-| `zero_shot_classify` | Classify images by matching against text prompts |
+### 13. Summary
+- `### What the run above shows` with the saved run's numbers
 
-## Data Flow / Shapes
+## Key Shapes
 
-```
-Image (B, 3, 64, 64) → ImageEncoder → (B, 256) → L2-norm → (B, 256)
-Caption (B, 20) → TextEncoder → (B, 256) → L2-norm → (B, 256)
-Similarity = image_emb @ text_emb.T * temperature → (B, B)
-Loss = symmetric_cross_entropy(similarity, diagonal_labels)
-```
+| Stage | Shape (B = 64) |
+|-------|----------------|
+| Images | (64, 3, 32, 32) |
+| Flattened | (64, 3072) |
+| Image MLP | (64, 512) → (64, 256) → (64, 128) |
+| Token ids | (64, 20) |
+| Character embeddings | (64, 20, 128) |
+| GRU last hidden state | (1, 64, 128) → (64, 128) |
+| Text projection | (64, 128) |
+| L2-normalised embeddings | (64, 128) each |
+| `logits_per_image`, `logits_per_text` | (64, 64) |
+| Zero-shot similarity (200 pictures × 18 prompts) | (200, 18), computed in chunks of 100 |
 
 ## Deliberate Simplifications vs Full Paper
 
-1. **Dataset scale:** 2000 pairs vs 400M — synthetic shapes vs real web images
-2. **Image encoder:** Small 3-layer CNN vs ResNet-50/ViT-B/32
-3. **Text encoder:** 2-layer Transformer with char-level tokenizer vs 12-layer Transformer with BPE
-4. **Embedding dimension:** 256 vs 512/768
-5. **Batch size:** 64 vs 32768 (large batch is critical for contrastive learning at scale)
-6. **Training compute:** Minutes on a single GPU vs hundreds of GPU-days
-7. **Prompt engineering:** Basic prompts vs the paper's ensemble of 80 prompt templates
-8. **No multi-GPU, no mixed precision, no gradient accumulation** — all used in the original
+1. **Data:** 800 synthetic pictures with 18 different captions, instead of 400 million (image, text) pairs from the internet (Section 2.2).
+2. **Image encoder:** a 3-layer MLP on 32×32 pictures, instead of a modified ResNet or a Vision Transformer at 224 pixels or more (Section 2.4).
+3. **Text encoder:** a character-level tokenizer and a 1-layer GRU, instead of byte-pair encoding (49,152 tokens) and a 12-layer, 512-wide Transformer (Section 2.4).
+4. **Projections:** the last linear layer of each encoder plays the role of the paper's linear projection into the shared space.
+5. **Embedding size:** 128, instead of 512 for ViT-B/32 (Table 20).
+6. **Training:** batches of 64 for 20 epochs with plain Adam, instead of batches of 32,768 for 32 epochs with decoupled weight decay and a cosine schedule (Section 2.5).
+7. **Evaluation:** the "zero-shot" prompts are the training captions, and there is no prompt ensembling; the paper tests on over 30 datasets it was not trained on (Sections 3.1.1 and 3.1.4).
