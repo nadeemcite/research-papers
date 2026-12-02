@@ -50,3 +50,5 @@ num	short	banner	status	shorts_url	release_date
 082	CLIP	assets/banners/082.jpg	private		2026-12-03
 086	Latent Diffusion	assets/banners/086.jpg	private		2026-12-04
 055	A3C	assets/banners/055.jpg	private		2026-12-05
+028	WGAN-GP	assets/banners/028.jpg	private		2026-12-06
+056	TRPO	assets/banners/056.jpg	private		2026-12-07

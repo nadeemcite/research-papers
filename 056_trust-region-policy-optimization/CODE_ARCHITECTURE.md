@@ -3,116 +3,76 @@ title: "TRPO: Code architecture"
 parent: "056 TRPO"
 nav_order: 1
 ---
-# Code Architecture — TRPO Notebook
+# Code Architecture — Trust Region Policy Optimization Notebook
 
-## Section-by-Section Breakdown
+## Overview
+
+The notebook implements TRPO from scratch in PyTorch: the surrogate objective, the mean KL divergence, Fisher-vector products, conjugate gradient and a backtracking line search. It trains a small policy on CartPole-v1 for 100 iterations of 2,000 timesteps and plots reward, KL, surrogate and step acceptance. It runs on the CPU.
+
+## Notebook Structure
 
 ### 1. Setup & Imports
-- Install `gymnasium` (modern Gym API), `torch`, `numpy`, `matplotlib`.
-- Import all dependencies; set random seeds for reproducibility.
+- PyTorch, Gymnasium, NumPy, matplotlib; nothing is installed
+- `CUBLAS_WORKSPACE_CONFIG` set before importing torch; seeds 42; cuDNN deterministic, `torch.use_deterministic_algorithms(True, warn_only=True)`
+- Figures as JPEG at 80 dpi; on Kaggle an `atexit` hook and a small background process copy the executed notebook to `executed_solution.ipynb`
 
 ### 2. Environment: CartPole-v1
-- Use `Gymnasium`'s `CartPole-v1` as the training environment (discrete action space, 4-dim observation).
-- Observation: [cart position, cart velocity, pole angle, pole angular velocity].
-- Action: {0: push left, 1: push right}.
-- Reward: +1 per timestep alive; episode ends at 500 steps or pole fall.
+- 4-dimensional observation, 2 actions; episodes end at 500 steps
 
-### 3. Policy Network (Actor)
-- **Class `PolicyNetwork`:** Two-layer MLP (64 hidden units, ReLU) → softmax over 2 actions.
-- Outputs `log_prob(a|s)` and entropy.
-- Separate from the value network.
+### 3. Policy Network (`PolicyNetwork`)
+- Linear(4, 64) → Tanh → Linear(64, 64) → Tanh → Linear(64, 2) logits; 4,610 parameters
+- `get_action(obs)` samples from a categorical distribution
+- `get_log_probs_and_entropy(obs, actions)` returns log π(a \| s), the entropy and the action probabilities
 
-### 4. Value Network (Critic)
-- **Class `ValueNetwork`:** Two-layer MLP (64 hidden units, ReLU) → scalar value estimate V(s).
-- Used for advantage computation and as a baseline.
-- Trained with MSE loss on Monte Carlo / TD(λ) returns.
+### 4. Value Network (`ValueNetwork`)
+- Linear(4, 64) → Tanh → Linear(64, 64) → Tanh → Linear(64, 1); 4,545 parameters; Adam with learning rate 1e-3
 
-### 5. Rollout Collection (`collect_trajectories`)
-- Run the current policy in the environment for `batch_size` timesteps.
-- Record: states, actions, rewards, log_probs (under old policy), dones, values.
-- Compute returns-to-go: `R_t = Σ γ^k r_{t+k}`.
-- Compute GAE advantages: `A_t = Σ (γλ)^k δ_{t+k}` where `δ_t = r_t + γV(s_{t+1}) - V(s_t)`.
-- **Data shapes:**
-  - states: (N, obs_dim) — e.g., (2000, 4)
-  - actions: (N,) — discrete int
-  - advantages: (N,) — standardized (mean 0, std 1)
-  - returns: (N,) — used for value-function fitting
-  - old_log_probs: (N,) — log π_old(a\|s), frozen for the update
+### 5. Trajectory Collection & GAE (`collect_trajectories`)
+- Runs the policy until 2,000 timesteps are collected; records states, actions, rewards, log-probabilities, values and finished-episode rewards
+- GAE advantages with γ = 0.99 and λ = 0.95, normalised to mean 0 and standard deviation 1; returns = advantages + values (before normalisation)
 
-### 6. TRPO Update — Core Algorithm
+### 6. TRPO Core
+- `surrogate_loss`: mean of exp(log π_new − log π_old) · A
+- `kl_divergence`: mean over states of Σ_a π_old(a \| s) · (log π_old(a \| s) − log π_new(a \| s))
+- `get_flat_params`, `set_flat_params`, `get_flat_grad`: move between parameter lists and one flat vector
+- `fisher_vector_product(policy, states, old_probs, v, damping=1e-2)`: gradient of (∇KL · v), computed with `create_graph=True`, plus 0.01 · v
 
-#### 6a. Surrogate Loss (`surrogate_loss`)
-- `ratio = exp(log_prob_new - log_prob_old)` — importance sampling ratio π_θ/π_old.
-- `surrogate = mean(ratio * advantages)` — the L_θold objective.
-- This is what we maximize.
+### 7. Conjugate Gradient (`conjugate_gradient(fvp_func, b, n_steps=10, residual_tol=1e-10)`)
+- Solves F x = g using only Fisher-vector products
 
-#### 6b. KL Divergence (`kl_divergence`)
-- For discrete policies: `KL = mean( Σ_a π_old(a|s) * [log π_old(a|s) - log π_new(a|s)] )`.
-- Computed using the old and new policy's softmax outputs.
-- This is the constraint function D̄_KL.
+### 8. Line Search (`trpo_step`)
+- Direction s from conjugate gradient; largest step β = √(2δ / sᵀFs)
+- Tries β, β/2, β/4, … (up to 10 tries) and accepts the first step with KL ≤ δ and surrogate > 0; otherwise restores the old parameters
+- Returns KL and surrogate before and after, and whether a step was accepted
 
-#### 6c. Fisher-Vector Product (`fisher_vector_product`)
-- Uses PyTorch autograd to compute the Hessian-vector product of the KL divergence.
-- Step 1: Compute KL as a scalar; get gradient `g = ∇_θ KL`.
-- Step 2: Compute `g · v` (dot product with the input vector).
-- Step 3: Backprop through that scalar to get `∇_θ(g · v) = H·v` (the Fisher-vector product).
-- This avoids constructing the full N×N Fisher matrix.
+### 9. Value Function Update (`update_value`)
+- 10 epochs of mini-batch (64) MSE regression of the value network on the returns
 
-#### 6d. Conjugate Gradient (`conjugate_gradient`)
-- Solves `F·x = g` iteratively (standard CG algorithm, ~10 iterations).
-- Each iteration calls `fisher_vector_product(F, v)`.
-- Returns the search direction `step_dir = F⁻¹g`.
+### 10. Training Loop
+- `MAX_ITERATIONS = 100`, `BATCH_SIZE = 2000`, `GAMMA = 0.99`, `LAM = 0.95`, `MAX_KL = 0.01`, `CG_STEPS = 10`, `VALUE_EPOCHS = 10`, `LS_BACKTRACK = 10`
+- Each iteration: collect a batch, compute old probabilities, one TRPO step, then the value update
+- Logs average episode reward, its 10-iteration moving average, KL, surrogate, value loss and step acceptance; prints every 10 iterations
 
-#### 6e. Line Search (`line_search`)
-- Compute full step: `params_new = params_old + step_fraction * step_dir`.
-- `step_fraction = sqrt(2·δ / (step_dir · F·step_dir))` — scales to satisfy the trust region.
-- Backtracking: try `params_new` at `step_fraction * {1, 0.5, 0.25, ...}` until:
-  1. KL constraint satisfied: `D̄_KL(old, new) ≤ δ`
-  2. Surrogate improved: `L(new) ≥ 0` (positive surrogate)
-- If no step satisfies both, the policy is not updated this iteration (conservative).
+### 11. Visualization
+- 2×2 plot: reward with moving average, KL per update against δ, surrogate per update, cumulative acceptance rate
+- Prints how many iterations averaged 500, the first such iteration, the lowest average after it, the highest KL and the number of accepted steps
 
-#### 6f. Value Function Update (`update_value`)
-- Train the critic network on (states, returns) for several epochs.
-- MSE loss, Adam optimizer, lr ~1e-3.
-- 5-10 epochs of gradient descent per TRPO iteration.
+### 12. Summary
+- `### What the run above shows` with the saved run's numbers
 
-### 7. Training Loop
-```
-for iteration in range(max_iterations):
-    1. Collect trajectories (batch_size timesteps)
-    2. Compute GAE advantages and returns
-    3. TRPO policy update:
-       a. Compute policy gradient g = ∇ surrogate_loss
-       b. Compute step_dir = CG(F, g)  # conjugate gradient
-       c. Compute step_size via Fisher quadratic
-       d. Line search: backtrack until KL ≤ δ and surrogate > 0
-    4. Update value function (MSE on returns)
-    5. Log reward, KL, surrogate, episode lengths
-```
+## Key Shapes
 
-### 8. Visualization
-- **Plot 1:** Episode reward over training iterations (with moving average).
-- **Plot 2:** KL divergence per update (should stay near δ=0.01).
-- **Plot 3:** Surrogate objective per update (should be positive).
-- **Plot 4:** Line search step fractions (shows how often backtracking occurs).
+| Tensor | Shape |
+|--------|-------|
+| States | (2000, 4) |
+| Actions, advantages, returns, old log-probs | (2000,) |
+| Logits / old probabilities | (2000, 2) |
+| Flat policy parameters, gradient, step direction | (4610,) |
 
-### Key Functions/Classes Summary
-| Component | Purpose |
-|---|---|
-| `PolicyNetwork` | Actor: MLP → softmax policy |
-| `ValueNetwork` | Critic: MLP → V(s) baseline |
-| `collect_trajectories()` | Rollout collection + GAE |
-| `surrogate_loss()` | Importance-weighted advantage objective |
-| `kl_divergence()` | Mean KL between old and new policies |
-| `fisher_vector_product()` | Hessian-vector product via autograd |
-| `conjugate_gradient()` | Iterative solver for F⁻¹g |
-| `line_search()` | Backtracking to satisfy trust-region constraint |
-| `update_value()` | Critic gradient descent |
+## Deliberate Simplifications vs Full Paper
 
-### Deliberate Simplifications vs Full Paper
-1. **Environment:** CartPole-v1 (simple, discrete) instead of MuJoCo locomotion or Atari from pixels. The algorithm is identical; only the policy architecture changes.
-2. **Single-path sampling only:** We use the single-path (on-policy trajectory) method. The "vine" method (multiple rollouts from rollout states) is omitted — it requires environment state restoration and is mainly beneficial for simulation-only settings.
-3. **Discrete action space:** The original paper handles both discrete and continuous. We use discrete (CartPole) for simplicity; the KL and Fisher formulas are simpler.
-4. **No recurrence:** The paper mentions recurrent policies for POMDPs (Atari with frame stacking). We use a simple feedforward policy on the fully-observed CartPole state.
-5. **GAE instead of raw Monte Carlo:** The original TRPO used raw discounted returns; we use GAE (λ=0.95) for lower-variance advantages, which was introduced in the companion paper by the same author and is the standard modern approach.
-6. **KL constraint δ=0.01:** Same as the paper's locomotion experiments.
+1. **Task:** CartPole-v1 instead of MuJoCo locomotion and Atari (Section 8).
+2. **Advantages:** GAE with a learned value network instead of Monte Carlo estimates; no vine sampling (Section 5).
+3. **Damping:** 0.01 · v added to Fisher-vector products; the paper does not mention damping.
+4. **Line search:** halves the step up to 10 times and requires the surrogate to be positive; the paper shrinks the step exponentially until the objective improves (Appendix C).
+5. **Scale:** 100 iterations and one seed.

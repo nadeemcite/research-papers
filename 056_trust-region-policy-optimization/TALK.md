@@ -3,46 +3,58 @@ title: "TRPO: Talk & Q&A"
 parent: "056 TRPO"
 nav_order: 2
 ---
-# TALK.md — TRPO Coverage, Q&A, Misconceptions, Citations
+# TRPO — Talks, Press, and Discussion
 
-## Press / Blog Coverage
+## Press & Blog Coverage
 
-- **OpenAI Blog:** "Trust Region Policy Optimization" was discussed as part of OpenAI's early RL research. Schulman was a founding member of OpenAI, and TRPO was one of the foundational algorithms developed in that era.
-- **Spinning Up by OpenAI:** The official OpenAI educational resource (spinningup.openai.com) covers TRPO as part of its policy-gradient algorithm family, providing pseudocode and implementation notes.
-- **Lilian Weng's Blog ("OpenAI Spinning Up" / personal blog):** "Policy Gradient Algorithms" (lilianweng.github.io) covers TRPO in depth, explaining the trust-region constraint and conjugate gradient approach alongside natural policy gradients and PPO.
-- **Hugging Face Deep RL Course:** References TRPO as the precursor to PPO in its unit on policy gradient methods.
+1. [**Trust Region Policy Optimization**](https://spinningup.openai.com/en/latest/algorithms/trpo.html), OpenAI Spinning Up. An explanation of TRPO with pseudocode and an implementation.
 
-## Interview / Q&A (Verifiable)
+2. [**Proximal Policy Optimization**](https://openai.com/index/openai-baselines-ppo/), OpenAI, July 2017. Names TRPO among earlier methods that constrain the size of a policy update, and notes that TRPO is not easily compatible with networks that share parameters between the policy and value function.
 
-**Q1: What motivated TRPO over standard policy gradients?**
-John Schulman (ICML 2015 talk): The key motivation was that standard policy gradient methods can take destructively large steps — one bad update can ruin the policy. The trust-region constraint ensures each update is guaranteed to improve (or at least not harm) the policy's performance. The theoretical guarantee of monotonic improvement is what distinguishes TRPO from vanilla policy gradients.
+3. [**TRPO**](https://stable-baselines.readthedocs.io/en/master/modules/trpo.html), Stable Baselines documentation. A library implementation of the algorithm.
 
-**Q2: Why the KL constraint instead of a penalty?**
-From the paper (Section 6): The theory suggests a penalty on KL divergence, but the penalty coefficient C recommended by the theory leads to prohibitively small steps. Empirically, it's hard to robustly choose the penalty coefficient, so a hard constraint (with parameter δ) is used instead. This gives more robust and larger steps while maintaining the improvement guarantee.
+4. [**Trust Region Policy Optimization**](https://proceedings.mlr.press/v37/schulman15.html), ICML 2015 proceedings (PMLR volume 37).
 
-**Q3: How does TRPO relate to PPO?**
-Schulman has discussed in talks and the PPO paper (2017) that PPO was designed to capture the benefits of TRPO's trust-region approach while being simpler to implement and faster to compute. PPO replaces the conjugate-gradient + line-search machinery with a simple clipped surrogate objective, achieving similar performance with much less computational overhead.
+## Q&A (answers from the paper)
 
-**Q4: Why conjugate gradient instead of directly inverting the Fisher matrix?**
-From the paper (Appendix C): For policies with thousands of parameters, the Fisher information matrix is too large to store or invert directly. The conjugate gradient method only requires matrix-vector products, which can be computed efficiently via automatic differentiation (the Fisher-vector product). This makes the approach scalable to large neural network policies.
+**Q1: What does the theory guarantee?**
+A: The new policy's return is at least the surrogate objective minus a penalty C times the largest KL divergence between the old and new policies. Maximizing this bound at each step gives a policy that never gets worse (Section 3, Theorem 1, Algorithm 1).
 
-**Q5: What are the main approximations TRPO makes from the theory?**
-From the paper (Section 6): (1) The theory uses a penalty on KL; TRPO uses a hard constraint. (2) The theory constrains max KL over all states; TRPO constrains the average KL. (3) The theory assumes exact advantage values; TRPO uses sample-based estimates. Despite these approximations, the algorithm empirically tends to give monotonic improvement.
+**Q2: Why use a constraint instead of the penalty?**
+A: With the penalty coefficient from the theory, the steps would be very small. A limit on the KL divergence, a trust region, allows larger steps in a robust way (Section 4).
+
+**Q3: Why the average KL instead of the maximum?**
+A: The maximum over all states is impractical to constrain because there are so many states, so the paper uses the average KL as a heuristic approximation. On cart-pole, the average-KL constraint had a similar effect to the maximum (Sections 4 and 8.1).
+
+**Q4: What are "single path" and "vine"?**
+A: Single path uses whole trajectories from the policy. Vine picks states along trajectories and runs several short rollouts from each, which gives lower-variance estimates but needs many more simulator calls and the ability to reset the simulator to a chosen state (Section 5).
+
+**Q5: How is the step computed?**
+A: Conjugate gradient approximately solves A x = g using Fisher-vector products, without forming the Fisher matrix A. The step is scaled so the quadratic KL estimate equals δ, then a line search shrinks it until the objective improves and the KL limit holds (Appendix C). k = 10 conjugate-gradient iterations was quite effective (Appendix C.1).
+
+**Q6: How did it compare with natural policy gradient?**
+A: Natural gradient uses a fixed penalty coefficient instead of the KL constraint. It did well on the two easier problems but could not learn hopping and walking gaits that moved forward, while single-path and vine TRPO solved all the tasks (Section 8.1, Figure 4).
 
 ## Common Misconceptions
 
-1. **"TRPO guarantees improvement in practice."** — The theoretical guarantee holds for the exact algorithm (Algorithm 1). The practical TRPO makes several approximations (average KL, sample-based estimates), so improvement is not strictly guaranteed, though it tends to hold empirically.
+1. **"TRPO is just natural policy gradient."** Natural gradient uses a fixed penalty coefficient; TRPO chooses the step from a KL constraint and checks it with a line search (Sections 7 and 8.1).
 
-2. **"TRPO is obsolete because of PPO."** — While PPO is more commonly used due to its simplicity, TRPO remains relevant for problems where strict trust-region enforcement is important. Some research still uses TRPO or its variants for theoretical analysis and for tasks where PPO's clipping is insufficient.
+2. **"TRPO needs GAE."** The paper estimates advantages from Monte Carlo rollouts (Section 5). GAE came from a later paper by the same first author; [this repo's notebook](solution.ipynb) uses it as a simplification.
 
-3. **"The KL constraint is on the parameters."** — The KL constraint is on the **policy distributions** (the output probability over actions given states), not on the parameter space directly. This is a fundamental difference from L2-constrained policy gradients.
+3. **"The theory guarantees every TRPO update helps."** The guarantee is for the penalised objective (Algorithm 1). The practical algorithm makes approximations that depart from the theory, though it tended to improve monotonically in the experiments (Abstract, Section 4).
 
-4. **"TRPO requires MuJoCo."** — While the original experiments used MuJoCo for locomotion, the algorithm is environment-agnostic. It works on any MDP; the paper also demonstrated it on Atari games using CNN policies.
+4. **"TRPO was best on Atari."** It beat prior methods only on some games, but got reasonable scores on all seven with one network and one set of settings (Section 8.2, Table 1).
 
 ## Real Citations
 
-- Schulman, J., Levine, S., Moritz, P., Jordan, M. I., & Abbeel, P. (2015). Trust Region Policy Optimization. ICML.
-- Schulman, J., Moritz, P., Levine, S., Jordan, M., & Abbeel, P. (2016). High-Dimensional Continuous Control Using Generalized Advantage Estimation. ICLR. (GAE companion paper)
-- Schulman, J., Wolski, F., Dhariwal, P., Radford, A., & Klimov, O. (2017). Proximal Policy Optimization Algorithms. arXiv:1707.06347. (PPO — direct successor)
-- Kakade, S. (2002). A Natural Policy Gradient. NeurIPS. (Natural gradient — TRPO's theoretical predecessor)
-- Kakade, S., & Langford, J. (2002). Approximately Optimal Approximate Reinforcement Learning. ICML. (Conservative policy iteration — foundational to TRPO's improvement bound)
+1. Schulman, J., Levine, S., Moritz, P., Jordan, M. I., & Abbeel, P. (2015). *Trust Region Policy Optimization.* ICML 2015. [arXiv:1502.05477](https://arxiv.org/abs/1502.05477)
+
+2. Kakade, S., & Langford, J. (2002). *Approximately Optimal Approximate Reinforcement Learning.* ICML 2002. The proof of Theorem 1 adapts techniques from this paper (Appendix A).
+
+3. Kakade, S. (2002). *A Natural Policy Gradient.* NIPS 2002. The natural gradient method TRPO is compared with (Sections 7 and 8.1).
+
+4. Mnih, V., et al. (2013). *Playing Atari with Deep Reinforcement Learning.* [arXiv:1312.5602](https://arxiv.org/abs/1312.5602) The Atari baseline and preprocessing used in Section 8.2.
+
+5. Schulman, J., Wolski, F., Dhariwal, P., Radford, A., & Klimov, O. (2017). *Proximal Policy Optimization Algorithms.* [arXiv:1707.06347](https://arxiv.org/abs/1707.06347) A later method by the same first author that keeps updates small with a clipped objective.
+
+**Citation count:** about 8,400 ([OpenAlex](https://openalex.org/W1771410628), 8,370 when checked on 3 December 2026).
