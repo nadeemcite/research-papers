@@ -5,102 +5,74 @@ nav_order: 1
 ---
 # Code Architecture — PPO Implementation
 
-This document describes the notebook structure, key functions/classes, data flow, and deliberate simplifications versus the original paper.
+This document describes the notebook structure, key functions and classes, data flow, and the simplifications compared with the paper.
 
 ## Notebook Structure
 
 ### 1. Setup & Imports
-Installs required packages (`gymnasium`, `torch`) and imports all modules. Uses `gymnasium` (the maintained successor to OpenAI Gym) with the `CartPole-v1` environment — a classic discrete-action control task that trains quickly on GPU and clearly demonstrates PPO's mechanics.
+Imports gymnasium, PyTorch and matplotlib. Sets the seed (42) for Python, NumPy and PyTorch, turns on deterministic algorithms, sets JPEG figure output at dpi 80, and registers the atexit hook that saves the executed notebook on Kaggle.
 
 ### 2. Hyperparameters
-All PPO hyperparameters in one cell, matching the paper's conventions where applicable:
-- `gamma = 0.99` (discount factor)
-- `epsilon = 0.2` (clip parameter — the paper's ε)
-- `epochs = 10` (K — number of optimization epochs per update, matching Table 3)
-- `gae_lambda = 0.95` (GAE parameter λ from Table 3)
-- `steps_per_epoch = 2048` (T — horizon, matching Table 3)
-- `minibatch_size = 64` (matching Table 3)
-- `lr = 3e-4` (Adam stepsize from Table 3)
-- `hidden_dim = 64` (two hidden layers of 64 units, matching the paper's MLP)
-- `clip_ratio = 0.2`
+| Name | Value | Source |
+|------|-------|--------|
+| `GAMMA` | 0.99 | Table 3 |
+| `GAE_LAMBDA` | 0.95 | Table 3 |
+| `EPS_CLIP` | 0.2 | Section 3, Table 1 |
+| `EPOCHS` (K) | 10 | Table 3 |
+| `STEPS_PER_EPOCH` (T) | 2048 | Table 3 |
+| `MINIBATCH_SIZE` (M) | 64 | Table 3 |
+| `LR` | 3e-4 | Table 3 |
+| `HIDDEN_DIM` | 64 | Section 6.1 |
+| `C1`, `C2` | 1.0, 0.01 | Table 5 (Atari) |
+| `TOTAL_TIMESTEPS` | 50,000 | our choice |
 
-### 3. ActorCritic Network
-A single neural network with two heads:
-- **Shared trunk:** 2-layer MLP with tanh activations (64 hidden units each, matching the paper).
-- **Policy head (actor):** outputs logits over discrete actions → softmax distribution π(a\|s).
-- **Value head (critic):** outputs a scalar V(s).
-- The paper notes that for the MuJoCo experiments, parameters were NOT shared between policy and value. We use a shared trunk for simplicity, which is the common practical variant and the one used in the Atari experiments (Table 5, where architecture follows A3C with shared layers).
+### 3. Actor-Critic Networks (`ActorCritic`)
+Two separate MLPs, as in Section 6.1 (no parameter sharing):
+- `policy_net`: 4 → 64 → 64 → 2 with tanh, giving action logits for a `Categorical` distribution.
+- `value_net`: 4 → 64 → 64 → 1 with tanh, giving V(s).
+- `get_action(obs)` samples an action and returns (action, log π(a\|s), V(s)); `evaluate(obs, actions)` returns log-probabilities, values and entropy for a batch.
 
-**Key shapes:**
-- Input: `(batch, obs_dim)` — e.g., `(2048, 4)` for CartPole
-- Policy logits: `(batch, n_actions)` — e.g., `(2048, 2)`
-- Value: `(batch, 1)`
+### 4. Rollout Buffer (`RolloutBuffer`)
+Stores T = 2048 steps of (observation, action, old log-probability, reward, value, done).
+- `compute_gae(last_value)` runs backwards over the buffer: δ_t = r_t + γ V(s_{t+1})(1 − done_t) − V(s_t) and Â_t = δ_t + γλ(1 − done_t)Â_{t+1} (Eqs. 11 and 12). `done_t` means the episode ended after step t, so no value is bootstrapped across an episode end. Returns are Â_t + V(s_t).
+- `get_batches()` yields shuffled minibatches of 64.
 
-### 4. Memory Buffer
-A `RolloutBuffer` class that collects:
-- `observations`, `actions`, `log_probs` (from the old policy π_θold)
-- `rewards`, `masks` (done flags)
-- `values` (from the critic)
-- `advantages`, `returns` (computed after collection via GAE)
+### 5. PPO Update (`ppo_update`)
+Algorithm 1. Advantages are normalized per batch (not in the paper). For K = 10 epochs over all minibatches:
+- ratio r = exp(log π_θ − log π_θold)
+- policy loss = −mean(min(r·Â, clip(r, 1 − ε, 1 + ε)·Â)) (Eq. 7)
+- value loss = MSE(V(s), return)
+- total loss = policy loss + C1 · value loss − C2 · entropy (Eq. 9, written as a loss to minimize)
+- Adam step after gradient-norm clipping at 0.5 (not in the paper).
 
-**Data flow:** The buffer collects T=2048 steps from a single actor (simplified from N parallel actors in the paper). After collection, GAE advantages are computed, the buffer is shuffled into minibatches, and the surrogate loss is optimized for K=10 epochs.
+It also records, per update, the mean unclipped objective, mean clipped objective, clip fraction (share of samples with \|r − 1\| > ε), value loss and entropy.
 
-### 5. GAE Computation (`compute_gae`)
-Implements Generalized Advantage Estimation (Eq. 11-12):
-```
-δ_t = r_t + γ·V(s_{t+1})·(1−done) − V(s_t)
-Â_t = δ_t + (γλ)·δ_{t+1} + (γλ)²·δ_{t+2} + ...
-```
-Computed backwards from the last step. Returns are computed as `R_t = Â_t + V(s_t)` for the value function loss.
+### 6. Training Loop (`train_ppo`)
+Collects 2048 steps with the current policy, bootstraps the last value, calls `compute_gae` and `ppo_update`, and repeats until 50,000 steps (25 updates). Prints the average of the last 10 episodes every 50 episodes.
 
-### 6. PPO Update (`ppo_update`)
-The core algorithm (Algorithm 1 from the paper):
-1. Compute GAE advantages and returns from the collected buffer.
-2. Normalize advantages (subtract mean, divide by std) — a standard stabilisation trick not in the original paper but used in virtually all modern implementations.
-3. For K=10 epochs:
-   a. Shuffle the buffer and split into minibatches of size 64.
-   b. For each minibatch, compute:
-      - `r(θ) = exp(log π_θ(a|s) − log π_θold(a|s))` — probability ratio
-      - `L^CPI = r · Â` — unclipped surrogate
-      - `L^CLIP = min(r·Â, clip(r, 1−ε, 1+ε)·Â)` — clipped surrogate
-      - `L^V = (V_θ(s) − R)²` — value function loss (MSE)
-      - `S = −Σ π·log(π)` — entropy bonus
-      - `Total = −L^CLIP + c1·L^V − c2·S` (minimised, so negated)
-   c. Backpropagate and step with Adam.
-4. Track clipped vs unclipped objective values for plotting.
+### 7. Results: Episode Rewards
+Plots episode rewards with a moving average. Prints the final 20-episode average, the number of episodes, the first episode to reach 500, the number of 500-step episodes among the last 50, and a greedy evaluation over 10 episodes (seeds 1000 to 1009).
 
-### 7. Clipped vs Unclipped Objective Plotting
-During training, we record:
-- Mean of `L^CPI = E[r·Â]` (unclipped) per update
-- Mean of `L^CLIP = E[min(r·Â, clip(r,1−ε,1+ε)·Â)]` (clipped) per update
-- The fraction of samples where clipping was active (\|r−1\| > ε)
+### 8. Results: Clipped vs Unclipped Surrogate Objective
+Plots the two objectives, the clip fraction, value loss and entropy per update, and prints their means.
 
-These are plotted after training to show how clipping constrains the objective — when the policy tries to move too far, L^CLIP plateaus while L^CPI keeps increasing (for positive advantages) or keeps decreasing (for negative advantages).
+### 9. Analysis: the Clipping Effect
+Prints clip-fraction statistics, the gap between the two objectives, a check that L^CLIP ≤ L^CPI for every update, and the clip fraction in the first and last quarter of training.
 
-### 8. Training Loop
-```
-for epoch in range(total_epochs):
-    1. Collect 2048 steps using current policy
-    2. ppo_update(buffer)  # 10 epochs of minibatch SGD
-    3. Log episode rewards, losses, clip statistics
-    4. Clear buffer
-Plot: episode rewards over time, clipped vs unclipped objectives
-```
+### 10. Summary
+States what the saved run shows: first 500 at episode 361, 42 of the last 50 episodes at 500, greedy evaluation 500 in all 10 episodes, mean clip fraction 6.19%, 0 bound violations in 25 updates, the two bugs fixed, and that one seed on CartPole does not reproduce the paper's benchmarks.
 
 ## Deliberate Simplifications vs Full Paper
 
 | Aspect | Paper | This Notebook |
 |--------|-------|---------------|
-| Environment | MuJoCo continuous control + Atari | CartPole-v1 (discrete, simple) |
-| Parallel actors | N parallel actors (8–128) | Single actor (sequential) |
+| Environment | 7 MuJoCo tasks, 49 Atari games | CartPole-v1 |
+| Actors | N parallel actors (8 for Atari) | one actor |
 | Policy distribution | Gaussian (continuous actions) | Categorical (discrete actions) |
-| Parameter sharing | Separate for MuJoCo, shared for Atari | Shared (Atari-style) |
-| Network architecture | 2×64 MLP with tanh | 2×64 MLP with tanh (same) |
-| Adaptive KL penalty | Explored as alternative | Not implemented (clip only) |
-| Total timesteps | 1M (MuJoCo), 10M (Atari) | ~50K–100K (CartPole converges fast) |
-| Entropy coefficient | 0.01 (Atari) | 0.01 (same) |
-| Value loss coefficient | 1.0 | 1.0 (same) |
-| Advantage normalization | Not mentioned | Yes (standard practice) |
-| Observation normalization | Used in Atari | Not used (CartPole obs are small) |
-
-The simplifications make the notebook runnable in under 5 minutes on a Kaggle GPU while faithfully implementing the core algorithm — the clipped surrogate objective, GAE, multiple optimization epochs, and the actor-critic loss combination.
+| Parameter sharing | none for MuJoCo (Section 6.1) | none (same) |
+| Network | 2 × 64 MLP with tanh | 2 × 64 MLP with tanh (same) |
+| KL penalty variant | tested (Section 4) | not implemented (clip only) |
+| Timesteps and seeds | 1M steps, 3 seeds per MuJoCo task | 50,000 steps, one seed |
+| Entropy coefficient | 0.01 (Atari), none for MuJoCo | 0.01 |
+| Advantage normalization | not described | yes |
+| Gradient-norm clipping | not described | 0.5 |

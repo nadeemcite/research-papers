@@ -4,54 +4,67 @@ nav_order: 59
 permalink: "/058_proximal-policy-optimization-algorithms-ppo/"
 ---
 # Proximal Policy Optimization Algorithms (PPO)
+![PPO banner](../assets/banners/058.jpg)
 [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/proximal-policy-optimization-algorithms-ppo)
 
-
-**Paper:** [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347)  
-**Authors:** John Schulman, Filip Wolski, Prafulla Dhariwal, Alec Radford, Oleg Klimov  
-**Published:** arXiv:1707.06347 (submitted Jul 2017, revised Aug 2017)
-
+- **Paper:** [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347)
+- **Authors:** John Schulman, Filip Wolski, Prafulla Dhariwal, Alec Radford, Oleg Klimov
+- **Lab, year:** OpenAI, 2017 (arXiv)
+- **Video:** YouTube Short coming on 10 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
-PPO (Proximal Policy Optimization) is a family of policy gradient methods for reinforcement learning that strikes a practical balance between sample efficiency, simplicity, and wall-clock time. The key insight is a **clipped surrogate objective** that enables multiple epochs of minibatch stochastic gradient ascent on the same collected trajectory data — something vanilla policy gradient methods cannot do safely because they would make destructively large policy updates.
+PPO is a family of policy gradient methods for reinforcement learning. A normal policy gradient method uses each batch of experience for one gradient step only. PPO uses the same batch for several epochs of minibatch updates, and a **clipped surrogate objective** stops each update from moving the policy too far (Abstract, Section 3).
 
-The standard policy gradient objective L^PG = E[log π(a\|s) · Â] allows only a single gradient step per data sample. TRPO constrains updates via a KL divergence trust region, but requires complex second-order optimization (conjugate gradient). PPO replaces the hard constraint with a simple **clip**: the probability ratio r(θ) = π_θ(a\|s) / π_θold(a\|s) is clipped to [1−ε, 1+ε], and the surrogate objective L^CLIP = E[min(r·Â, clip(r, 1−ε, 1+ε)·Â)] forms a pessimistic lower bound on the unclipped objective. This means the optimizer gets no reward for moving the policy too far from what it was when the data was collected, but still gets penalised for making it worse. The result is an algorithm almost as simple as vanilla policy gradient, nearly as stable as TRPO, and empirically better than both.
-
-Key method details relevant to the code:
-- **Clipped surrogate objective:** L^CLIP(θ) = E_t[min(r_t(θ)·Â_t, clip(r_t(θ), 1−ε, 1+ε)·Â_t)] where r_t = π_θ/π_θold and ε = 0.2.
-- **Actor-critic architecture:** a shared or separate policy network (actor) and value network (critic). The total loss combines the policy surrogate, value function error (squared), and an entropy bonus for exploration.
-- **Generalized Advantage Estimation (GAE):** Â_t = δ_t + (γλ)δ_{t+1} + ... where δ_t = r_t + γV(s_{t+1}) − V(s_t), reducing variance in advantage estimates.
-- **Multiple optimization epochs:** collected trajectory data is reused for K epochs of minibatch SGD (K=10 for MuJoCo, K=3 for Atari), unlike vanilla PG which does one update per sample.
-- **Clipping prevents large updates:** when advantage is positive, r is capped at 1+ε; when negative, at 1−ε. This asymmetric clip creates a pessimistic bound.
+The paper says PPO has some of the benefits of trust region policy optimization (TRPO) but is much simpler to implement, more general, and has better sample complexity in their tests (Abstract). On 7 MuJoCo tasks, clipping with ε = 0.2 had the best average normalized score, 0.82, against −0.39 with no clipping or penalty and 0.62 to 0.74 for KL penalties (Table 1). On 49 Atari games, PPO won 30 games on average reward over all of training, against 18 for ACER and 1 for A2C (Table 2).
 
 ## What Problem Does It Solve
 
-Imagine you're teaching a dog a new trick. If you reward it too generously for a small improvement, it might get overexcited and completely change its behaviour in a bad way — forgetting what it already knew. But if you're too cautious, learning takes forever. This is the core problem in reinforcement learning: how do you let an AI practice and improve its strategy without it accidentally destroying its own progress by changing too much at once?
+Imagine learning to ride a bike from notes about your last few rides. If you change your style a lot after every ride, one bad lesson can make you fall and undo everything. If you change too little, you learn very slowly.
 
-Before PPO, you had two bad choices. Either you let the AI update its strategy freely (but it would often wreck itself), or you used a complicated mathematical "trust region" constraint that was hard to implement and slow to run. PPO introduces a beautifully simple fix: just cap how much the AI is allowed to change its mind in one step. It's like telling the dog, "You can adjust your approach, but only by a little bit each time." This makes training stable, fast, and easy to code — which is why PPO became the default reinforcement learning algorithm used everywhere from game-playing AI to robot training.
+Policy gradient methods have the same problem. Taking many big steps on the same data can destroy the policy, and the paper shows that doing this without clipping gave a score worse than a random policy on one task (Section 6.1, Table 1). TRPO solves this with a hard limit on the change, but needs second-order optimization. PPO gets a similar safety limit with a simple change to the loss, so normal first-order optimizers such as Adam work (Sections 1 and 3).
+
+## Core Idea
+
+- **Probability ratio:** r_t(θ) = π_θ(a_t \| s_t) / π_θold(a_t \| s_t). It is 1 when the new policy equals the policy that collected the data (Section 3).
+- **Clipped objective:** L^CLIP(θ) = E_t[min(r_t(θ) Â_t, clip(r_t(θ), 1 − ε, 1 + ε) Â_t)], with ε = 0.2 (Section 3, Eq. 7).
+- **Pessimistic bound:** taking the minimum means the objective ignores changes in r that would make it look better, but keeps changes that make it worse. So L^CLIP is a lower bound on the unclipped objective L^CPI (Section 3).
+- **Combined loss:** with a value function and an entropy bonus, the objective is L^CLIP − c1 · (value loss) + c2 · (entropy) (Section 5, Eq. 9).
+
+## Key Method Details
+
+- **Algorithm 1:** N actors each collect T steps, the advantages Â are computed, then the loss is optimized for K epochs with minibatches of size M (Section 5).
+- **Advantages:** a truncated version of generalized advantage estimation (GAE) with λ (Section 5, Eqs. 11 and 12).
+- **MuJoCo settings:** T = 2048, Adam stepsize 3 × 10⁻⁴, 10 epochs, minibatch 64, γ = 0.99, λ = 0.95 (Table 3). The policy is an MLP with two hidden layers of 64 tanh units, and the policy and value function share no parameters (Section 6.1).
+- **Atari settings:** 8 actors, c1 = 1, c2 = 0.01, and ε = 0.1 × α, where α goes from 1 to 0 during training (Table 5).
+- **Alternative tried:** a KL penalty with a fixed or adaptive coefficient. It did worse than clipping (Section 4, Table 1).
+
+### Simplifications in This Notebook
+
+- **Task:** CartPole-v1 (discrete actions, Categorical policy) instead of MuJoCo (continuous actions) or Atari.
+- **Scale:** one actor, 50,000 environment steps and one seed, instead of 1 million steps and 3 seeds per task.
+- **Settings from the paper:** T = 2048, 10 epochs, minibatch 64, Adam 3 × 10⁻⁴, γ = 0.99, λ = 0.95, ε = 0.2, separate 2 × 64 tanh policy and value networks. The entropy bonus c2 = 0.01 comes from the Atari table.
+- **Additions not in the paper:** advantage normalization per batch and gradient-norm clipping at 0.5.
+
+### What the Notebook Result Shows
+
+- **PPO learned the task:** the first 500-step episode was episode 361 of 424. In the last 50 episodes, 42 reached 500, and the last 20 averaged 464.9.
+- **Greedy policy:** taking the most likely action, the final policy scored 500 in all 10 evaluation episodes.
+- **Clipping is small but active:** the mean clip fraction was 6.19% (max 15.16%), falling from 7.91% in the first quarter to 4.20% in the last.
+- **Lower bound holds:** the clipped objective was never above the unclipped one (0 violations in 25 updates).
+- **One easy task and one seed:** this does not test the paper's MuJoCo or Atari results.
 
 ## Influence
 
-PPO is arguably the most impactful reinforcement learning algorithm ever published. It became the default RL algorithm at OpenAI and across the entire field:
-- **ChatGPT's RLHF:** PPO is the core algorithm used in the reinforcement learning from human feedback stage that trained InstructGPT and ChatGPT (OpenAI, 2022). The paper "Training Language Models to Follow Instructions with Human Feedback" (InstructGPT) explicitly uses PPO.
-- **Game-playing AI:** PPO was used in OpenAI Five (Dota 2) and is the standard algorithm for Atari benchmarks in most RL libraries.
-- **Robotics:** PPO is the go-to algorithm for MuJoCo continuous control tasks and real-world robot learning.
-- **RL libraries:** PPO is the default algorithm in Stable-Baselines3, Ray RLlib, CleanRL, and virtually every other RL framework.
-- **Citations:** The paper has accumulated over 40,000 citations, making it one of the most cited papers in AI history.
-- **Simplicity over TRPO:** PPO replaced TRPO as the preferred on-policy method because it requires only first-order optimization (Adam) instead of conjugate gradient with line search, and is compatible with parameter sharing and architectures using dropout.
-
-arXiv link: https://arxiv.org/abs/1707.06347
+OpenAI's release post says "PPO has become the default reinforcement learning algorithm at OpenAI" ([OpenAI blog](https://openai.com/index/openai-baselines-ppo/)). OpenAI Five, which played Dota 2, trained its policy with PPO ([Berner et al., 2019, Section 3.2](https://arxiv.org/abs/1912.06680)). InstructGPT fine-tuned GPT-3 from human feedback with PPO ([Ouyang et al., 2022, Section 3.5](https://arxiv.org/abs/2203.02155)). Libraries such as [Stable-Baselines3](https://stable-baselines3.readthedocs.io/en/master/modules/ppo.html) and [Spinning Up](https://spinningup.openai.com/en/latest/algorithms/ppo.html) include PPO. OpenAlex lists about 41,800 citations ([41,821 when checked on 3 December 2026](https://openalex.org/W2736601468)).
 
 ---
 
 ## Resources
 
-**Kaggle Notebook:** [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/proximal-policy-optimization-algorithms-ppo)
-
 | File | Description |
 |------|-------------|
 | [README.md](README.md) | This overview — a 5-minute read covering the paper's summary, core idea, key method details, influence, and a plain-English explanation of the problem it solves |
-| [solution.ipynb](https://nbviewer.org/github/nadeemcite/research-papers/blob/main/058_proximal-policy-optimization-algorithms-ppo/solution.ipynb) | Complete from-scratch PyTorch implementation of the paper's architecture, with training loops, visualizations, and worked examples |
+| [solution.ipynb](https://nbviewer.org/github/nadeemcite/research-papers/blob/main/058_proximal-policy-optimization-algorithms-ppo/solution.ipynb) | From-scratch PyTorch PPO (clipped objective, GAE, separate policy and value networks) trained on CartPole-v1, with clip-fraction and objective plots |
 | [CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md) | Section-by-section breakdown of the notebook — what each cell does, data flow, tensor shapes, and key design decisions |
-| [TALK.md](TALK.md) | Press coverage, blog posts, interview Q&A, citations, and common misconceptions about the paper |
+| [TALK.md](TALK.md) | Press coverage, Q&A (answers from the paper), citations, and common misconceptions about the paper |
