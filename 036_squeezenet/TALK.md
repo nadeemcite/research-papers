@@ -11,7 +11,7 @@ nav_order: 2
 
 2. [**forresti/SqueezeNet**](https://github.com/forresti/SqueezeNet), GitHub. The authors' Caffe files and pretrained model (4.8 MB uncompressed). Its README also lists SqueezeNet v1.1, "which requires 2.4x less computation than SqueezeNet v1.0 without diminshing accuracy", and ports to MXNet, Chainer, Keras, TensorFlow, PyTorch and CoreML.
 
-3. [**songhan/SqueezeNet-Residual**](https://github.com/songhan/SqueezeNet-Residual) and [**songhan/SqueezeNet_compressed**](https://github.com/songhan/SqueezeNet_compressed), GitHub. Pretrained models for the simple-bypass version and the compressed version described in the paper, released by co-author Song Han.
+3. [**songhan/SqueezeNet-Residual**](https://github.com/songhan/SqueezeNet-Residual) and [**songhan/SqueezeNet-Deep-Compression**](https://github.com/songhan/SqueezeNet-Deep-Compression), GitHub. Pretrained models for the simple-bypass version and the compressed version described in the paper, released by co-author Song Han.
 
 4. [**SqueezeNet in torchvision**](https://docs.pytorch.org/vision/main/models/squeezenet.html), PyTorch documentation. The `squeezenet1_0` and `squeezenet1_1` models with ImageNet weights.
 

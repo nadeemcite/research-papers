@@ -9,7 +9,7 @@ permalink: "/036_squeezenet/"
 
 - **Paper:** [SqueezeNet: AlexNet-level accuracy with 50x fewer parameters and <0.5MB model size](https://arxiv.org/abs/1602.07360)
 - **Authors:** Forrest N. Iandola, Song Han, Matthew W. Moskewicz, Khalid Ashraf, William J. Dally, Kurt Keutzer
-- **Lab, year:** UC Berkeley / Stanford, 2016
+- **Lab, year:** DeepScale & UC Berkeley / Stanford, 2016
 - **Video:** [Watch the YouTube Short](https://youtube.com/shorts/EmjPSe_2Ux0) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
@@ -49,7 +49,7 @@ The notebook builds the Fire module from scratch in PyTorch and a SqueezeNet for
 
 It trains two versions: plain SqueezeNet, and SqueezeNet with the paper's simple bypass around fire3, 5, 7 and 9. The complex bypass is not built. For comparison it trains a small standard CNN with 3 convolution layers and 2 fully connected layers; this is not AlexNet.
 
-All three use the same settings: Adam, learning rate 0.001, batch size 256, for only 3 epochs. This is far shorter than real training, and not the paper's training setup.
+All three use the same settings: Adam, learning rate 0.001 with cosine annealing, batch size 256, for only 3 epochs. This is far shorter than real training, and not the paper's training setup.
 
 ### What the Notebook Result Shows
 
