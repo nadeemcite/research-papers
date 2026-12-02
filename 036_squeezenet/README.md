@@ -10,7 +10,7 @@ permalink: "/036_squeezenet/"
 - **Paper:** [SqueezeNet: AlexNet-level accuracy with 50x fewer parameters and <0.5MB model size](https://arxiv.org/abs/1602.07360)
 - **Authors:** Forrest N. Iandola, Song Han, Matthew W. Moskewicz, Khalid Ashraf, William J. Dally, Kurt Keutzer
 - **Lab, year:** UC Berkeley / Stanford, 2016
-- **Video:** YouTube Short coming on 1 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/EmjPSe_2Ux0) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
