@@ -7,44 +7,60 @@ nav_order: 2
 
 ## Press & Blog Coverage
 
-- **CVPR 2018 Best Paper:** Awarded the CVPR 2018 Best Paper Award, recognizing it as one of the most impactful papers of the year.
-- **ILSVRC 2017 Winner:** SENet won the ImageNet Large Scale Visual Recognition Challenge 2017 classification task, achieving 2.251% top-5 error — a ~25% relative improvement over the 2016 winner (2.991% top-5 error). This was widely covered in the computer vision community.
-- **Official code release:** The authors released the full implementation on GitHub (hujie-frank/SENet), with pretrained models for SE-ResNet-50, SE-ResNet-101, SE-ResNeXt-50, and SENet-154. This became one of the most-starred CV model repos.
-- **Adoption in industry:** SE blocks were integrated into MobileNetV3 (Google) and EfficientNet (Google) — both landmark mobile-efficient architectures — demonstrating the practical value of the channel attention mechanism.
-- **Papers with Code:** Consistently ranks among the top papers on Papers with Code for ImageNet classification, with thousands of implementations and reproductions.
+1. [**Squeeze-and-Excitation Networks (CVPR 2018)**](https://openaccess.thecvf.com/content_cvpr_2018/html/Hu_Squeeze-and-Excitation_Networks_CVPR_2018_paper.html), CVF Open Access. The conference version, by Jie Hu, Li Shen and Gang Sun. The arXiv version is the extended journal version accepted by TPAMI, which adds Samuel Albanie and Enhua Wu.
 
-## Interview Q&A
+2. [**hujie-frank/SENet**](https://github.com/hujie-frank/SENet), GitHub. The authors' Caffe implementation and trained models, from Momenta and the University of Oxford. Its README notes "We set r=16 in all our models."
 
-**Q1: What made you focus on channel relationships rather than spatial relationships like most prior work?**
-A: Most architectural innovations — Inception modules, spatial transformers, dilated convolutions — focused on improving spatial encoding. We observed that the channel dimension was largely neglected. Since each channel in a convolutional layer encodes different semantic features (edges, textures, object parts), we reasoned that explicitly modelling which channels are relevant for a given input could improve feature quality without adding significant computation.
+3. [**SENet on Hugging Face Papers**](https://huggingface.co/papers/1709.01507), the paper's page on Hugging Face.
 
-**Q2: Why use a bottleneck structure (C → C/r → C) in the excitation operation rather than a direct C → C mapping?**
-A: Two reasons. First, it limits complexity and parameter count — a direct C×C FC layer would add too many parameters, especially in early layers with hundreds of channels. Second, the bottleneck forces the network to learn a compressed representation of channel dependencies, which acts as a regularizer. We found r=16 to be a sweet spot across architectures; performance was robust to r in the range 8–32.
+4. [**Searching for MobileNetV3**](https://arxiv.org/abs/1905.02244), Howard et al., 2019. Adds squeeze-and-excitation to its building block, placed differently from SE-ResNet (its Section 3, Figure 4).
 
-**Q3: How do SE blocks compare to attention mechanisms like spatial attention or self-attention?**
-A: SE blocks are specifically channel attention — they answer "which channels matter?" but don't modify spatial distributions. Spatial attention mechanisms (like CBAM's spatial module) answer "where in the image should we focus?" Self-attention (as in Transformers) captures both spatial and channel relationships but at much higher computational cost. SE blocks are complementary — they can be combined with spatial attention and are extremely lightweight.
+5. [**EfficientNet**](https://arxiv.org/abs/1905.11946), Tan & Le, 2019. Adds squeeze-and-excitation optimization to its baseline network (its Section 4).
 
-**Q4: Why did SE-ResNet-50 match the accuracy of the much deeper ResNet-101?**
-A: The SE block allows the network to adaptively recalibrate features at every layer, effectively making each layer more selective. A 50-layer network with this recalibration can extract richer features per layer than a 101-layer network without it. The key insight is that deeper isn't always better if existing layers aren't using their capacity efficiently — SE blocks help each layer use its capacity more effectively.
+## Q&A (answers from the paper)
 
-**Q5: What are the practical implications for deployment?**
-A: SE blocks add only ~10% more parameters and negligible FLOPs, but consistently improve accuracy. This makes them highly cost-effective for production systems. The overhead is so small that we've seen SE blocks adopted in mobile-efficient architectures like MobileNetV3, where computational budget is extremely tight.
+**Q1: What problem do SE blocks address?**
+A: A convolution mixes spatial and channel information inside a small local window. Most earlier work tried to improve the spatial part; this paper looks at the relationships between channels instead (Section 1). The authors note that the channel relationships a convolution learns are "implicit and local", and they want to model them explicitly using global information about the whole image (Section 3).
+
+**Q2: How does an SE block work?**
+A: First a *squeeze*: global average pooling turns each channel into one number, giving a vector z with one value per channel (Section 3.1). Then an *excitation*: two fully connected layers with a ReLU between them and a sigmoid at the end turn z into one weight between 0 and 1 per channel (Section 3.2, Eq. 3). Finally each channel of the feature map is multiplied by its weight (Section 3.2, Eq. 4).
+
+**Q3: Why the bottleneck (C → C/r → C)?**
+A: The paper uses a bottleneck "to limit model complexity and aid generalisation": the first layer reduces the channels by a ratio r, and the second brings them back (Section 3.2). It uses a sigmoid rather than a softmax so that several channels can be emphasised at once (Section 3.2).
+
+**Q4: How was the reduction ratio r chosen?**
+A: Table 10 tests SE-ResNet-50 with r = 2, 4, 8, 16 and 32. Top-1 error stays between 22.25% and 22.29% for r = 2 to 16, then rises to 22.72% at r = 32, while the parameter count falls from 45.7M (r = 2) to 28.1M (r = 16). The paper concludes that r = 16 "achieves a good balance between accuracy and complexity", and that one ratio for every layer may not be optimal (Section 6.1).
+
+**Q5: Is SE-ResNet-50 as good as ResNet-101?**
+A: Nearly. In Table 2, SE-ResNet-50 has 6.62% top-5 error against 7.48% for ResNet-50, "approaching" ResNet-101's 6.52% with about half the computation (3.87 vs 7.58 GFLOPs) (Section 5.1). SE-ResNet-101 (6.07%) beats the deeper ResNet-152 (6.34%).
+
+**Q6: How expensive are SE blocks?**
+A: For SE-ResNet-50, about 3.87 GFLOPs instead of 3.86, a 0.26% increase, and about 2.5 million extra parameters on top of ResNet-50's 25 million, about 10%. Most of the extra parameters are in the last stage; removing those SE blocks costs less than 0.1% top-5 error and cuts the increase to about 4% (Section 4).
 
 ## Common Misconceptions
 
-1. **"SE blocks are just another form of attention."** While related to attention, SE blocks are specifically channel-wise attention — they don't modify spatial information at all. The "attention" is applied across channels only, not spatial locations. The authors distinguish this from spatial attention and self-attention.
+1. **"SENet won the CVPR 2018 Best Paper Award."** It did not; the CVPR 2018 Best Paper was [Taskonomy](https://openaccess.thecvf.com/content_cvpr_2018/html/Zamir_Taskonomy_Disentangling_Task_CVPR_2018_paper.html) (Zamir et al.). What SENet did win was first place in the ILSVRC 2017 classification competition, with 2.251% top-5 error from an ensemble of SENets (Section 5.4).
 
-2. **"SE blocks require significant computational overhead."** In reality, the bottleneck FC layers (C → C/r → C) add negligible FLOPs compared to the convolutions. SE-ResNet-50 adds only ~0.01 GFLOPs over ResNet-50's ~3.86 GFLOPs. The parameter increase (~2.5M, ~10%) is the main cost, but it's small relative to the accuracy gain.
+2. **"SE blocks add a lot of computation."** For SE-ResNet-50 the computation goes from about 3.86 to 3.87 GFLOPs; the bigger cost is about 10% more parameters (Section 4).
 
-3. **"The reduction ratio r needs careful tuning per architecture."** The paper shows robustness across r ∈ {2, 4, 8, 16, 32}. r=16 works well universally. This is one of the SE block's strengths — it's not a fragile hyperparameter.
+3. **"r must be tuned carefully for each network."** Performance was robust over r = 2 to 16 for SE-ResNet-50, and r = 16 was used by default (Section 6.1, Table 10).
 
-4. **"SE blocks only work with residual architectures."** The paper demonstrates SE blocks integrated into Inception modules (non-residual), VGG-style networks, and ResNeXt. The mechanism is architecture-agnostic.
+4. **"SE blocks only work in residual networks."** The paper adds them to Inception, VGG-16, MobileNet and ShuffleNet as well as ResNet and ResNeXt (Section 3.3, Tables 2 and 3).
+
+5. **"Adding SE blocks always helps."** The paper reports gains in every comparison it ran, after full training (Section 5). In [this repo's notebook](solution.ipynb), a tiny 3-layer CNN trained for only 4 epochs on CIFAR-10 was not helped by SE blocks. See its Summary.
 
 ## Real Citations
 
-1. Hu, J., Shen, L., Albanie, S., Sun, G., & Wu, E. (2018). "Squeeze-and-Excitation Networks." In *Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)*, pp. 7132–7141.
-2. Woo, S., Park, J., Lee, J.-Y., & Kweon, I. S. (2018). "CBAM: Convolutional Block Attention Module." In *ECCV*. — Extended SE to combined channel + spatial attention. 8,000+ citations.
-3. Wang, Q., Wu, B., Zhu, P., Li, P., Zuo, W., & Hu, Q. (2020). "ECA-Net: Efficient Channel Attention for Deep Convolutional Neural Networks." In *CVPR*. — Simplified SE block by removing FC bottleneck. 3,000+ citations.
-4. Howard, A., et al. (2019). "Searching for MobileNetV3." In *ICCV*. — Integrated SE blocks into mobile architectures. 3,000+ citations.
-5. Tan, M., & Le, Q. V. (2019). "EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks." In *ICML*. — Used SE blocks as a core component. 6,000+ citations.
-6. Hu, J., Shen, L., Albanie, S., Sun, G., & Vedaldi, A. (2018). "Gather-Excite: Exploiting Feature Context in Convolutional Neural Networks." In *NeurIPS*. — Authors' own follow-up generalizing the squeeze operation.
+1. Hu, J., Shen, L., & Sun, G. (2018). *Squeeze-and-Excitation Networks.* CVPR 2018, pp. 7132–7141. Extended version: Hu, J., Shen, L., Albanie, S., Sun, G., & Wu, E. (2019), TPAMI. [arXiv:1709.01507](https://arxiv.org/abs/1709.01507)
+
+2. Woo, S., Park, J., Lee, J.-Y., & Kweon, I. S. (2018). *CBAM: Convolutional Block Attention Module.* ECCV 2018. [arXiv:1807.06521](https://arxiv.org/abs/1807.06521) Adds a spatial attention map next to channel attention.
+
+3. Hu, J., Shen, L., Albanie, S., Sun, G., & Vedaldi, A. (2018). *Gather-Excite: Exploiting Feature Context in Convolutional Neural Networks.* NeurIPS 2018. [arXiv:1810.12348](https://arxiv.org/abs/1810.12348) The authors' follow-up, which gathers context over a large spatial area.
+
+4. Wang, Q., Wu, B., Zhu, P., Li, P., Zuo, W., & Hu, Q. (2020). *ECA-Net: Efficient Channel Attention for Deep Convolutional Neural Networks.* CVPR 2020. [arXiv:1910.03151](https://arxiv.org/abs/1910.03151) Studies SENet's channel attention and argues that avoiding the dimensionality reduction matters.
+
+5. Howard, A., et al. (2019). *Searching for MobileNetV3.* ICCV 2019. [arXiv:1905.02244](https://arxiv.org/abs/1905.02244)
+
+6. Tan, M., & Le, Q. V. (2019). *EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks.* ICML 2019. [arXiv:1905.11946](https://arxiv.org/abs/1905.11946)
+
+**Citation count:** about 45,200 for the CVPR version ([OpenAlex](https://openalex.org/W2752782242), 45,172 when checked on 2 December 2026), plus about 8,100 for the TPAMI version ([OpenAlex](https://openalex.org/W2963420686), 8,128).
