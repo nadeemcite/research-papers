@@ -47,8 +47,8 @@ The paper calls these **homophily** (nodes in the same community) and **structur
 
 ### What the Notebook Result Shows
 
-- **Communities recovered:** with q = 0.5, K-Means matched the 3 communities exactly (NMI 1.0000). In the first comparison run, q = 2 reached NMI 0.9394.
-- **That gap was one run:** over seeds 0 to 4, both settings reached NMI 1.000 every time.
+- **Communities recovered with both settings:** K-Means matched the 3 communities exactly (NMI 1.0000) with q = 0.5 and with q = 2.
+- **Same over 5 seeds:** over seeds 0 to 4, both settings reached NMI 1.000 every time, so NMI does not separate them on this graph.
 - **Small silhouette difference:** the true communities were slightly better separated with q = 0.5 (silhouette 0.361 ± 0.003) than with q = 2 (0.315 ± 0.004), in the same direction as the paper's case study.
 - **Structural roles not tested:** the notebook does not measure whether q = 2 groups nodes by role.
 
