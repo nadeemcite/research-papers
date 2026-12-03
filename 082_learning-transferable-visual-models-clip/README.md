@@ -10,7 +10,7 @@ permalink: "/082_learning-transferable-visual-models-clip/"
 - **Paper:** [Learning Transferable Visual Models From Natural Language Supervision](https://arxiv.org/abs/2103.00020)
 - **Authors:** Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, Gretchen Krueger, Ilya Sutskever
 - **Lab, year:** OpenAI, 2021
-- **Video:** YouTube Short coming on 3 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/nERFULmcLk4) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
