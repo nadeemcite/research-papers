@@ -49,13 +49,13 @@ A normal diffusion model paints the whole wall at every step, including tiny det
 - **Tiny images:** 8,000 grayscale 32×32 FashionMNIST images, instead of 256×256 colour images and larger.
 - **Simple autoencoder:** a small VAE (335,241 parameters) trained only with mean-squared error and a light KL penalty, without the paper's perceptual and adversarial losses. It turns a 32×32×1 image into an 8×8×4 latent (f = 4).
 - **No latent rescaling and no conditioning:** the latent is not rescaled by its standard deviation, both models use the same plain linear noise schedule, and there is no cross-attention or text.
-- **Very short training:** 5 epochs for each model, T = 200 steps, DDPM sampling, and no FID; sample quality is only judged by eye.
+- **Very short training:** 5 epochs for each model, T = 200 steps, DDPM sampling, and no FID; sample quality is only judged by eye. After 5 epochs, samples from both models are blurry and mostly not recognisable as clothing; the latent-model samples (top row) look worse, mostly broken-up blobs, while the pixel-model samples are mostly grey square shapes.
 
 ### What the Notebook Result Shows
 
 - **Smaller input:** the latent has 16× fewer positions than the image (64 vs 1,024) but only 4× fewer values (256 vs 1,024).
-- **Faster training:** with the same U-Net size (2,353,348 vs 2,351,617 parameters), 5 epochs of latent diffusion took 12.9 s against 51.8 s for pixel diffusion, 4.00× faster. Adding the VAE's 12.2 s of training, it was still 2.06× faster (25.1 s vs 51.8 s). Times change a little from run to run.
-- **No faster sampling:** making 16 samples took 2.00 s for the latent model and 1.96 s for the pixel model (ratio 0.98×). A likely reason, not tested, is that 16 tiny images are too little work to keep the GPU busy.
+- **Faster training:** with the same U-Net size (2,353,348 vs 2,351,617 parameters), 5 epochs of latent diffusion took 12.5 s against 49.8 s for pixel diffusion, 4.00× faster. Adding the VAE's 13.0 s of training, it was still 1.95× faster (25.5 s vs 49.8 s). Times change a little from run to run.
+- **No faster sampling:** making 16 samples took 2.08 s for the latent model and 2.03 s for the pixel model (ratio 0.98×). A likely reason, not tested, is that 16 tiny images are too little work to keep the GPU busy.
 - **Losses are not comparable:** the final latent loss (0.3976) is higher than the pixel loss (0.0912), but they are measured on different data. The VAE's reconstruction error fell from 0.0916 to 0.0098.
 
 ## Influence
