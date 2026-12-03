@@ -4,59 +4,59 @@ nav_order: 69
 permalink: "/068_graph-attention-networks-gat/"
 ---
 # Graph Attention Networks (GAT)
+![GAT banner](../assets/banners/068.jpg)
 [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/graph-attention-networks-gat)
 
-
-**Paper:** Petar Veličković, Guillem Cucurull, Arantxa Casanova, Adriana Romero, Pietro Liò, Yoshua Bengio. *Graph Attention Networks*. ICLR 2018. [arXiv:1710.10903](https://arxiv.org/abs/1710.10903)
-
+- **Paper:** [Graph Attention Networks](https://arxiv.org/abs/1710.10903)
+- **Authors:** Petar Veličković, Guillem Cucurull, Arantxa Casanova, Adriana Romero, Pietro Liò, Yoshua Bengio
+- **Lab, year:** University of Cambridge, Centre de Visió per Computador (UAB) and Montréal Institute for Learning Algorithms, 2017 (ICLR 2018)
+- **Video:** YouTube Short coming on 15 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
-Graph Attention Networks (GATs) by Veličković et al. introduced a novel graph neural network architecture that replaces the fixed, degree-based normalization of Graph Convolutional Networks (GCNs) with **learned attention weights** over each node's neighborhood. The core innovation is a **masked self-attention mechanism** applied to graph-structured data: for each node, the model computes attention coefficients between the node and each of its neighbors by feeding their concatenated (or summed) features through a shared learnable attention vector, followed by a LeakyReLU nonlinearity and a softmax over the neighborhood. These attention coefficients then replace GCN's fixed symmetric normalization, producing a weighted aggregation of neighbor features that is **data-driven and task-specific** rather than determined solely by graph topology. Stacking multiple GAT layers — with multi-head attention in the hidden layers (concatenating the outputs of K independent attention heads) and averaging in the output layer — yields node representations that achieve or match state-of-the-art results on four established benchmarks: Cora, Citeseer, Pubmed (transductive), and a protein-protein interaction dataset (inductive). The architecture is fully inductive (no need to know the full graph upfront), computationally efficient (linear in edges, parallelizable across node-neighbor pairs), and does not require any costly spectral eigendecomposition or matrix inversion.
+The paper introduces graph attention networks (GATs). Each node updates its features by taking a weighted average of its neighbours' features, and the weights are learned by an attention mechanism instead of being fixed by the graph structure. A two-layer GAT reached 83.0% accuracy on Cora, 72.5% on Citeseer and 79.0% on Pubmed, and a micro-F1 of 0.973 on the PPI protein graphs, where the test graphs are not seen in training (Section 3.4, Tables 2 and 3).
 
-### Core Idea
+## What Problem Does It Solve
 
-The key insight is that spectral graph convolutions (GCN) assign **fixed weights** to neighbors based solely on node degree — every neighbor contributes equally (after symmetric normalization), regardless of its actual relevance to the target node. GAT replaces this fixed scheme with a **learnable attention mechanism**: for node $i$ and neighbor $j$, the attention coefficient $e_{ij} = \text{LeakyReLU}(\mathbf{a}^T [\mathbf{W}\mathbf{h}_i \| \mathbf{W}\mathbf{h}_j])$ is computed from the transformed features of both nodes, then normalized via softmax over $i$'s neighborhood to get $\alpha_{ij} = \text{softmax}_j(e_{ij})$. The new representation is $\mathbf{h}'_i = \sigma(\sum_{j \in \mathcal{N}(i)} \alpha_{ij} \mathbf{W} \mathbf{h}_j)$. Multi-head attention runs $K$ independent attention mechanisms in parallel and concatenates (hidden layers) or averages (output layer) their outputs, stabilizing training and capturing different attention patterns. This formulation addresses all major shortcomings of spectral GNNs: no eigendecomposition needed, inductive learning is natural (attention weights are computed from features, not the global graph), and the model can assign **different importance to different neighbors** — a crucial capability for heterophilic graphs where not all neighbors are equally informative.
+Graph convolutional networks such as GCN give each neighbour a weight that depends only on node degrees. GAT lets the model give different importance to different nodes in the same neighbourhood (Section 2.2). Because the attention is applied to each edge with shared weights, it also does not need the whole graph up front, so it works on graphs that were never seen during training (Section 2.2).
 
-### Key Method Details
+## Core Idea
 
-- **Linear transform first:** Each node feature $\mathbf{h}_i$ is projected by a shared weight matrix $\mathbf{W}$ ($F \to F'$) before attention is computed. This maps all nodes into a common representation space.
-- **Attention mechanism:** The attention coefficient $e_{ij}$ is computed by concatenating the projected features of node $i$ and neighbor $j$, applying a learnable attention vector $\mathbf{a} \in \mathbb{R}^{2F'}$, and passing through LeakyReLU (negative slope 0.2). This is a single-layer attention — simple but effective.
-- **Masked softmax:** The attention is **masked** — only neighbors of node $i$ (including itself, via self-loops added implicitly) participate in the softmax. Non-neighbors get $-\infty$ before softmax, yielding zero contribution.
-- **Multi-head attention:** $K$ independent attention heads (each with its own $\mathbf{W}$ and $\mathbf{a}$) run in parallel. Hidden layers concatenate: $\mathbf{h}'_i = \|_{k=1}^{K} \sigma(\sum_j \alpha_{ij}^k \mathbf{W}^k \mathbf{h}_j)$. The output layer averages: $\mathbf{h}'_i = \sigma(\frac{1}{K}\sum_{k=1}^{K}\sum_j \alpha_{ij}^k \mathbf{W}^k \mathbf{h}_j)$.
-- **Self-loops via attention:** Unlike GCN's explicit $A + I$, GAT includes each node in its own neighborhood implicitly — the attention mechanism computes $\alpha_{ii}$ just like any other $\alpha_{ij}$, so the node attends to its own features alongside neighbors.
-- **Architecture:** Two-layer GAT for transductive tasks (Cora/Citeseer/Pubmed): first layer with $K=8$ heads and $F'=8$ output features per head (concatenated to 64), second layer with $K=1$ head and $C$ output classes (averaged, softmax). ELU activation in hidden layer, softmax in output.
-- **Training:** Semi-supervised cross-entropy on labeled nodes only; all nodes participate in forward propagation. Trained with Adam optimizer, 200 epochs, L2 regularization ($\lambda = 5 \times 10^{-4}$), and sparse dropout (on input features and normalized attention coefficients).
-- **Inductive capability:** Because attention weights are computed from node features (not from a precomputed graph spectrum), GAT can generalize to **unseen graphs** at test time — demonstrated on the PPI dataset where test graphs were not seen during training.
-- **Toy graph dataset (Karate Club):** We use Zachary's Karate Club graph (34 nodes, 78 edges, 2 communities) for fast training and clear visualizations, with one-hot node identity features. The math is identical to the Cora experiments — only scale differs.
+For each edge from j to i, the model computes a score e_ij = LeakyReLU(aᵀ[W h_i ‖ W h_j]), where W is a shared linear map and a is a learned vector; LeakyReLU has negative slope 0.2 (Section 2.1, Eqs. 1–3). The scores are normalised with a softmax over the neighbours of i, including i itself ("masked attention"), and the new features are the weighted sum of the neighbours' W h_j. Several independent attention heads are run in parallel; hidden layers concatenate them and the output layer averages them (Section 2.1, Eqs. 4–6).
 
-### What problem does it solve?
+## Key Method Details
 
-Imagine you're new at a school and you want to figure out which club each student belongs to — Drama Club or Science Club. You only know for sure about a few students (maybe the club presidents). But you do know who's friends with whom, and you can look at what each student is interested in (their hobbies, the books they carry).
+- **Transductive model:** layer 1 has K = 8 heads with F′ = 8 features each (64 in total) and ELU; layer 2 has one head with C outputs and softmax (Section 3.3).
+- **Regularisation:** L2 with λ = 0.0005, and dropout p = 0.6 on both layers' inputs and on the attention coefficients (Section 3.3).
+- **Training:** Glorot initialisation, Adam with learning rate 0.005 (0.01 for Pubmed), early stopping with patience 100 (Section 3.3).
+- **Cost:** one head costs O(\|V\|FF′ + \|E\|F′), on par with GCN, with no eigendecompositions (Section 2.2).
+- **Attention helps on PPI:** the same architecture with constant attention (Const-GAT) scored 0.934 against 0.973 for GAT (Section 3.4, Table 3).
 
-Now, here's the thing: not all friends are equally helpful for figuring out someone's club. If your best friend is in Drama Club, that's a strong signal. But a random acquaintance you barely talk to? Less so. The problem with older methods (like GCN) is that they treat **every friend equally** — they average everyone's information the same way, just adjusting for how many friends someone has. It's like asking all 30 of your acquaintances for advice and giving every single one the exact same weight.
+### Simplifications in This Notebook
 
-GAT fixes this by learning **who to pay attention to**. For each student, it automatically learns which friends' opinions matter most for determining their club. Maybe it learns that the student you eat lunch with every day is a much stronger signal than someone you just nod to in the hallway. It assigns an "attention score" to each friendship — higher for important friends, lower for casual ones — and uses those scores to make its prediction. And it learns these scores from the data itself, not by guessing!
+- **Graph:** Zachary's karate club (34 nodes, 78 unweighted edges, 2 factions) with one-hot node ids as features, instead of Cora, Citeseer, Pubmed or PPI.
+- **Implementation:** NumPy with a hand-written backward pass (checked against numerical gradients) and dense 34 × 34 attention matrices.
+- **Training:** 6 labelled nodes (3 per faction), Adam with learning rate 0.005, L2 0.0005 on the weights, a fixed 150 epochs, no dropout and no early stopping.
+- **Baseline:** a 2-layer GCN with 16 hidden units trained with the same settings.
 
-This is incredibly useful beyond schools: predicting what products someone will like based on their social connections (where not all friends influence you equally), classifying proteins by function (where some interactions are more biologically significant than others), or detecting fraud in financial networks (where suspicious connections warrant more attention than routine ones).
+### What the Notebook Result Shows
 
-### Influence
+- **The gradients are right:** analytic and numerical gradients agree to 2.35e-10.
+- **GAT works on this graph:** with seed 42 it reaches 0.9286 accuracy on the 28 unlabelled nodes (0.9412 on all 34); nodes 8 and 30 are wrong.
+- **Slightly better than GCN here:** over seeds 0 to 4, unlabelled accuracy was 0.9214 ± 0.0350 for GAT and 0.8571 ± 0.0000 for GCN. That is about 2 of 28 nodes on one small graph, and the GAT has more hidden features (64 vs 16).
+- **The earlier version was wrong to claim an advantage:** its GAT scored 0.9412 and its GCN 0.9706 on all nodes, with different training for each.
 
-With over 30,000+ citations, the GAT paper is one of the most influential works in graph representation learning. It established **attention on graphs** as a fundamental paradigm, directly inspiring GATv2 (Brody et al., 2022), which addressed GAT's static attention limitation; Graph Transformers (Dwivedi & Bresson, 2020); and the broader family of attention-based GNNs. GAT is a core layer in PyTorch Geometric (`GATConv`), DGL, and TensorFlow GNN, making it one of the most-used GNN architectures in practice. The paper also bridged the gap between the attention mechanism (popularized by Bahdanau et al., 2015 and Vaswani et al., 2017 in NLP) and graph-structured data, showing that attention is a natural fit for irregular domains. GAT's inductive property was ahead of its time — it prefigored the inductive learning capabilities that became essential for real-world graph applications where new nodes and edges appear at test time. The attention visualizations in the paper (showing which neighbors receive high attention) also pioneered **GNN interpretability**, providing a built-in mechanism for understanding model decisions on graphs.
+## Influence
 
----
-
-**Kaggle:** [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/graph-attention-networks-gat)
+The authors released a TensorFlow implementation ([PetarV-/GAT](https://github.com/PetarV-/GAT)) and a [project page](https://petar-v.com/GAT/). PyTorch Geometric's [GATConv](https://pytorch-geometric.readthedocs.io/en/latest/generated/torch_geometric.nn.conv.GATConv.html) layer implements the paper's attention layer. OpenAlex lists about 24,900 citations ([24,928 when checked on 3 December 2026](https://openalex.org/W2766453196)).
 
 ---
 
 ## Resources
 
-**Kaggle Notebook:** [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/graph-attention-networks-gat)
-
 | File | Description |
 |------|-------------|
 | [README.md](README.md) | This overview — a 5-minute read covering the paper's summary, core idea, key method details, influence, and a plain-English explanation of the problem it solves |
-| [solution.ipynb](https://nbviewer.org/github/nadeemcite/research-papers/blob/main/068_graph-attention-networks-gat/solution.ipynb) | Complete from-scratch PyTorch implementation of the paper's architecture, with training loops, visualizations, and worked examples |
+| [solution.ipynb](https://nbviewer.org/github/nadeemcite/research-papers/blob/main/068_graph-attention-networks-gat/solution.ipynb) | From-scratch NumPy two-layer GAT on the karate club graph, with a gradient check, attention plots and a 5-seed comparison with a GCN trained the same way |
 | [CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md) | Section-by-section breakdown of the notebook — what each cell does, data flow, tensor shapes, and key design decisions |
-| [TALK.md](TALK.md) | Press coverage, blog posts, interview Q&A, citations, and common misconceptions about the paper |
+| [TALK.md](TALK.md) | Press coverage, Q&A (answers from the paper), citations, and common misconceptions about the paper |
