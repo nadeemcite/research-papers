@@ -12,12 +12,13 @@ The notebook implements the paper's WRN-n-k architecture from scratch in PyTorch
 ## Section-by-section breakdown
 
 ### 1. Setup
-- Imports `torch`, `torchvision`, `numpy`, `matplotlib`; picks the GPU if present and prints its name; sets `cudnn.benchmark`.
+- Imports `torch`, `torchvision`, `numpy`, `matplotlib`; saves figures as JPEG at dpi 80; registers the `atexit` hook that saves the executed notebook on Kaggle; picks the GPU if present and prints its name.
+- Seeds Python, NumPy and PyTorch (including CUDA) and turns on deterministic cuDNN and PyTorch algorithms.
 - One shared recipe: `EPOCHS = 20`, `BATCH_SIZE = 256`, `PEAK_LR = 0.2`, weight decay `5e-4`, Nesterov momentum `0.9`, label smoothing `0.1`, mixed precision on CUDA.
 - `WIDE_CONFIGS = [(16,1), (16,2), (16,4), (16,8)]` and `DEEP_CONFIGS = [(16,1), (28,1), (40,1), (52,1)]`.
 
 ### 2. CIFAR-10 on the GPU
-- `load_cifar(train)` reads CIFAR-10 with `torchvision.datasets.CIFAR10`. On Kaggle, if the dataset `pankrzysiu/cifar10-python` is attached, it is read from `/kaggle/input/cifar10-python` (about 3 seconds); otherwise torchvision downloads it into `./data`, which can take many minutes from a slow server.
+- `load_cifar(train)` reads CIFAR-10 with `torchvision.datasets.CIFAR10` (download messages suppressed). On Kaggle, if the dataset `pankrzysiu/cifar10-python` is attached, it is read from `/kaggle/input/cifar10-python` (about 3 seconds); otherwise torchvision downloads it into `./data`, which can take many minutes from a slow server.
 - The 50,000 + 10,000 images are stored as `uint8` tensors on the GPU. `normalize` applies the per-channel mean and standard deviation from the training set.
 - `augment(x)` does the paper's augmentation in a batched way on the GPU: 4-pixel reflect padding, random 32×32 crop, random horizontal flip. A figure shows training images next to their augmented versions.
 
@@ -43,7 +44,7 @@ The notebook implements the paper's WRN-n-k architecture from scratch in PyTorch
 - A grid of 24 random test predictions, the 16 most confident mistakes, and a normalised confusion matrix. The printout gives per-class accuracy and the most common confusion.
 
 ### 8. Summary
-- Text with the simplifications and the results of the saved run, and a printed summary table of accuracy and training time for all models.
+- What the saved run shows: WRN-16-2 beat WRN-40-1 and WRN-52-1 at a similar parameter count and trained faster; depth at width 1 helped only a little; 3 of 24 blocks in WRN-52-1 but none of 6 in WRN-16-8 could be removed for under 1 point; cat → dog is the most common confusion; and the limits of a 20-epoch, one-seed run.
 
 ## Key functions / classes
 
@@ -70,7 +71,7 @@ Depth follows the paper's convention `n = 6N + 4`, so WRN-16 has `N = 2` blocks 
 
 ## Deliberate simplifications vs. the paper
 
-- **20 epochs, not 200.** The paper uses step decay (×0.2 at epochs 60, 120, 160), batch size 128 and learning rate 0.1. The notebook uses a one-cycle schedule with peak 0.2, batch 256 and label smoothing so that seven models fit in about 25 minutes. The accuracies are lower than the paper's.
+- **20 epochs, not 200.** The paper uses step decay (×0.2 at epochs 60, 120, 160), batch size 128 and learning rate 0.1. The notebook uses a one-cycle schedule with peak 0.2, batch 256 and label smoothing so that the seven models train in about 24 minutes on a T4. The accuracies are lower than the paper's.
 - **Mixed precision and GPU-side augmentation** for speed.
 - **Largest model WRN-16-8.** The paper's best CIFAR-10 model is WRN-28-10 (3.89% error with dropout).
 - **No dropout in the main comparison,** and no SVHN, COCO or ImageNet experiments.
