@@ -7,86 +7,56 @@ nav_order: 1
 
 ## Overview
 
-The notebook implements node2vec from scratch (no `node2vec` library, no `gensim` for the core algorithm) on a small synthetic graph with known community structure. It demonstrates biased second-order random walks, Skip-gram with negative sampling, and visualization of learned embeddings colored by community membership.
+The notebook implements node2vec from scratch with NumPy (no `node2vec` or `gensim` package): second-order biased random walks with alias sampling, then Skip-gram with negative sampling. It runs on CPU on a small synthetic graph with three known communities and compares a BFS-like setting (p = 1, q = 2) with a DFS-like setting (p = 1, q = 0.5).
 
 ## Section-by-Section Breakdown
 
-### 1. Setup & Imports
-- Uses `numpy`, `networkx`, `matplotlib`, `scikit-learn` (KMeans, t-SNE) — all pip-installable.
-- No GPU required; runs entirely on CPU.
+### 1. Setup & Imports (cell 2)
+- Imports `numpy`, `networkx`, `matplotlib`, and from scikit-learn `KMeans`, `TSNE`, `normalized_mutual_info_score`, `silhouette_score`.
+- Saves figures as JPEG at dpi 80 to keep the notebook small, registers the `atexit` hook that saves the executed notebook on Kaggle, and sets `SEED = 42` for `random` and `numpy`.
 
-### 2. Graph Construction
-- Builds a synthetic graph with 3 communities (Barabasi-Albert clusters connected by bridge edges).
-- Each node is assigned a community label (0, 1, or 2).
-- The graph is small (~60 nodes) for fast execution and clear visualization.
-- Stores adjacency list, edge list, and node-to-community mapping.
+### 2. Graph Construction (cell 4)
+- `build_synthetic_graph()` makes 3 communities of 20 nodes. Each is a ring plus 15 random extra edges inside the community.
+- 4 bridge edges join the communities: (5, 25), (10, 45), (35, 55), (15, 38).
+- The saved run prints 60 nodes and 103 edges and draws the graph coloured by community.
 
-### 3. Biased Random Walk Generation
-- **`compute_transition_probs(graph, p, q)`**: Precomputes the 2nd-order transition probabilities. For each pair of (previous_node, current_node), computes α_pq for every neighbor of current_node based on shortest path distance from previous_node.
-  - d(tx) = 0 → α = 1/p (return to previous node)
-  - d(tx) = 1 → α = 1 (move to a neighbor of current that is also neighbor of previous)
-  - d(tx) = 2 → α = 1/q (move outward to a node not adjacent to previous)
-- **`alias_setup(probs)`**: Constructs the alias sampling tables (prob array and alias array) in O(n) for O(1) sampling.
-- **`alias_draw(alias, prob)`**: Draws one sample in O(1) using the alias method.
-- **`biased_random_walk(graph, start_node, walk_length, p, q)`**: Simulates one walk using the precomputed transition probabilities and alias sampling.
-- **`generate_walks(graph, num_walks, walk_length, p, q)`**: Generates walks for all nodes, `num_walks` times each. Returns list of walk sequences (list of node-id lists).
+### 3. Biased Random Walks (cells 6–10)
+- `compute_transition_probs(G, p, q)` computes, for every ordered (previous, current) pair, the unnormalised weights 1/p (return to the previous node), 1 (neighbour of the previous node) and 1/q (move further away), then normalises them (Section 3.2.2).
+- `alias_setup` / `alias_draw` build and sample alias tables so each step is O(1) (Section 3.2.3); `build_alias_tables` builds one table per (previous, current) pair and one for the first step.
+- `biased_random_walk` and `generate_walks` run 10 walks of length 10 from every node, 600 walks in total.
 
-### 4. Skip-gram with Negative Sampling
-- **Vocabulary**: All nodes in the graph.
-- **`skipgram_train(walks, dim, window_size, neg_samples, epochs, lr)`**: Implements Skip-gram with negative sampling from scratch using numpy.
-  - Initializes embedding matrix W (\|V\| × dim) and context matrix C (\|V\| × dim).
-  - For each walk, for each center node, samples context nodes within ±window_size.
-  - Positive pair: (center, context) → sigmoid(W[center] · C[context]) → maximize log-likelihood.
-  - Negative pairs: sample `neg_samples` random nodes → minimize sigmoid(W[center] · C[neg]).
-  - Gradient updates with learning rate `lr`, using SGD.
-  - Returns the embedding matrix W.
+### 4. Skip-gram with Negative Sampling (cell 12)
+- `skipgram_train(walks, vocab_size, dim=16, window_size=3, neg_samples=5, epochs=5, lr=0.025)`.
+- Two matrices: centre vectors `W` and context vectors `C`, both initialised with `randn * 0.01`.
+- For each (centre, context) pair inside the window: one positive update and 5 negatives drawn uniformly from all nodes. The learning rate is multiplied by 0.95 after each epoch. The loss is printed per epoch.
+- Returns `W` as the node embeddings.
 
-### 5. Visualization
-- **t-SNE projection**: Reduces d-dimensional embeddings to 2D for visualization.
-- **K-Means clustering**: Clusters embeddings into k=3 clusters to evaluate community recovery.
-- **Scatter plot**: Colors nodes by true community label. Shows that nodes in the same community cluster together in embedding space.
-- **Graph visualization**: Draws the original graph with node colors from learned cluster assignments.
+### 5. Visualisation (cell 14)
+- `visualize_embeddings` projects the embeddings to 2-D with t-SNE, colours them by true community, runs K-Means with k = 3 and returns the NMI between clusters and true communities.
 
-### 6. Parameter Sensitivity (BFS vs DFS)
-- Runs node2vec with two parameter settings:
-  - p=1, q=0.5 → DFS-like (homophily): nodes in same community should cluster together.
-  - p=1, q=2.0 → BFS-like (structural equivalence): nodes with similar roles should cluster together.
-- Visualizes both to show the complementary embeddings, mirroring the Les Misérables case study from the paper.
+### 6. BFS-like vs DFS-like (cell 16)
+- `run_node2vec(G, communities, p, q, ...)` chains the steps above.
+- Called once with p = 1, q = 2 (BFS-like) and once with p = 1, q = 0.5 (DFS-like). The saved run prints NMI 0.9394 (BFS-like) and 1.0000 (DFS-like).
 
-### 7. Evaluation
-- Computes clustering accuracy (after optimal label permutation) as a proxy for embedding quality.
-- Prints the accuracy for both parameter settings.
+### 6.1 Repeat over 5 seeds (cell 18)
+- `embed_quietly(G, p, q)` runs the same pipeline without plots or epoch prints.
+- For seeds 0–4 and both settings it prints the NMI per seed, the mean NMI, and the silhouette score of the true communities in embedding space.
+- Saved run: NMI 1.000 ± 0.000 for both settings; silhouette 0.361 ± 0.003 (q = 0.5) and 0.315 ± 0.004 (q = 2).
 
-## Key Functions/Classes
+### 7. Graph with Learned Clusters (cell 20)
+- `graph_with_clusters` draws the graph twice side by side: true communities, and K-Means clusters from the embeddings, with the NMI in the title.
 
-| Function | Purpose |
-|---|---|
-| `compute_transition_probs(G, p, q)` | Precompute 2nd-order transition probabilities |
-| `alias_setup(probs)` | Build alias sampling tables |
-| `alias_draw(alias, prob)` | O(1) sampling using alias method |
-| `biased_random_walk(G, node, length, p, q, probs)` | Single biased walk |
-| `generate_walks(G, n_walks, walk_len, p, q)` | All walks for all nodes |
-| `skipgram_train(walks, dim, window, neg, epochs, lr)` | Skip-gram with negative sampling |
-| `visualize_embeddings(emb, labels, title)` | t-SNE + scatter |
-| `graph_with_clusters(G, emb, k, title)` | Graph viz with KMeans colors |
+### 8. Summary (cell 21)
+- States what the saved run shows: the single-run NMI gap (1.0 vs 0.9394) did not hold over 5 seeds, the silhouette difference is small but in the direction the paper describes, structural roles were not measured, and the graph is much smaller and easier than the paper's datasets.
 
-## Data Flow / Shapes
+## Differences from the Paper
 
-```
-Graph (N nodes, E edges)
-  → compute_transition_probs → dict of (prev, curr) → [(neighbor, α_pq), ...]
-  → alias_setup → (prob_array, alias_array) per (prev, curr) node pair
-  → generate_walks → list of walks: [[n0, n1, ...], [n0, n1, ...], ...]
-  → skipgram_train → embedding matrix W: (N × d)
-  → t-SNE → (N × 2) for visualization
-  → KMeans → cluster assignments: (N,)
-```
-
-## Deliberate Simplifications vs Full Paper
-
-1. **Graph size**: ~60 nodes instead of millions. The algorithm is identical; only scale differs.
-2. **No parallelization**: Single-threaded. The paper emphasizes parallelism for scalability.
-3. **Skip-gram implementation**: Hand-written numpy SGD instead of optimized C/word2vec. Slower but transparent.
-4. **No edge feature learning**: We focus on node embeddings. The paper's edge operators (Hadamard, weighted-L1, etc.) are mentioned but not implemented.
-5. **No semi-supervised parameter learning**: p and q are set manually. The paper shows they can be learned from a small labeled set.
-6. **Negative sampling distribution**: Uniform random sampling instead of unigram^0.75 (no node degree frequency to weight by in a small graph).
+| Item | Paper (Sections 4.2–4.4) | Notebook |
+|---|---|---|
+| Graphs | BlogCatalog, PPI, Wikipedia; link prediction on Facebook, PPI, arXiv | 60-node synthetic graph |
+| Dimensions d | 128 | 16 |
+| Walks per node r | 10 | 10 |
+| Walk length l | 80 | 10 |
+| Context size k | 10 | 3 |
+| p, q | grid search over {0.25, 0.5, 1, 2, 4} | two fixed settings |
+| Evaluation | Macro/Micro-F1 with a classifier, AUC for links | K-Means NMI and silhouette |

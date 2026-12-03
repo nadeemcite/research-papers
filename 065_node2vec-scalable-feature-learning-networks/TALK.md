@@ -3,58 +3,53 @@ title: "node2vec: Talk & Q&A"
 parent: "065 node2vec"
 nav_order: 2
 ---
-# TALK — node2vec: Scalable Feature Learning for Networks
+# node2vec — Talks, Press, and Discussion
 
-## Press / Blog Coverage
+## Press & Blog Coverage
 
-1. **Stanford SNAP Project Page**: The official node2vec project page at http://snap.stanford.edu/node2vec provides the reference implementation, datasets, and documentation. (Verified: referenced in the paper itself, Section 3.2.3.)
+1. [**node2vec project page**](https://snap.stanford.edu/node2vec/), Stanford SNAP. The authors' page for the paper, with code and data.
 
-2. **Jure Leskovec's Network Representation Learning Course (Stanford CS224W)**: node2vec is taught as a core method in Stanford's CS224W "Machine Learning with Graphs" course, available at https://web.stanford.edu/class/cs224w/. It is presented as the canonical flexible neighborhood-sampling approach that generalizes DeepWalk and LINE.
+2. [**aditya-grover/node2vec**](https://github.com/aditya-grover/node2vec), GitHub. The reference implementation "of node2vec as described in the paper".
 
-3. **Google AI Blog / Research Highlight**: node2vec has been referenced in numerous Google Research publications and blog posts on graph neural networks as a foundational representation learning technique.
+3. [**Node2Vec in PyTorch Geometric**](https://pytorch-geometric.readthedocs.io/en/latest/generated/torch_geometric.nn.models.Node2Vec.html), documentation. A library implementation with the walk length, context size and p, q parameters from the paper.
 
-4. **Distill.pub / GraphML Community**: node2vec is frequently cited in graph machine learning tutorials and survey articles as the bridge between classical network analysis and modern graph neural networks.
+## Q&A (answers from the paper)
 
-5. **KDnuggets / Towards Data Science**: Multiple implementation tutorials on node2vec have been published on these platforms, making it one of the most popular graph embedding tutorials for practitioners.
+**Q1: What is the difference between homophily and structural equivalence?**
+Under homophily, nodes in the same tightly connected community should get similar vectors. Under structural equivalence, nodes with the same role, such as two hubs in different communities, should get similar vectors (Section 3.1, Figure 1).
 
-## Interview Q&A
+**Q2: What do p and q do?**
+A high p (above max(q, 1)) makes the walk less likely to go straight back, which encourages moderate exploration; a low p keeps the walk local. q > 1 biases the walk towards nodes close to the previous node (BFS-like); q < 1 pushes it outward (DFS-like) (Section 3.2.2).
 
-These are constructed from the paper's content and known public talks by the authors. They are labeled as paraphrased from the paper, not verbatim quotes.
+**Q3: How is node2vec related to DeepWalk?**
+DeepWalk samples uniform random walks, which is the special case p = 1 and q = 1 (Section 4.2). On Wikipedia, node2vec's learned exploration gave a Macro-F1 gain of 21.8% over DeepWalk (Section 4.3, Table 2).
 
-**Q1: What was the key insight that made node2vec better than DeepWalk or LINE?**
+**Q4: How are p and q chosen?**
+By a grid search over p, q ∈ {0.25, 0.5, 1, 2, 4} with 10-fold cross-validation on 10% labelled data (Section 4.2).
 
-*A1 (paraphrased from paper, Section 3.1-3.2):* The key insight was that no single sampling strategy — whether BFS (which DeepWalk/LINE approximate) or DFS — works best for all networks and all tasks. Real-world networks exhibit a mixture of homophily and structural equivalence. By introducing the return parameter p and in-out parameter q, we gave practitioners a smooth dial between BFS and DFS, letting the same algorithm discover communities or structural roles depending on the task.
+**Q5: How does node2vec stay fast?**
+Transition probabilities are precomputed, so each walk step takes O(1) time with alias sampling, and the three phases (preprocessing, walks, SGD) can each be parallelised (Section 3.2.3).
 
-**Q2: Why use second-order random walks instead of first-order?**
-
-*A2 (paraphrased from paper, Section 3.2.2):* First-order random walks only look at the current node to decide the next step, which is equivalent to weighted sampling based on edge weights. This cannot distinguish between BFS-like and DFS-like behavior. By making the transition probability depend on the previous node t as well (second-order), we can bias the walk based on the shortest-path distance d(t, x) — whether the next node x is the previous node (distance 0), a mutual neighbor (distance 1), or an outward node (distance 2). This is what gives us the p and q control.
-
-**Q3: How does node2vec relate to word2vec?**
-
-*A3 (paraphrased from paper, Section 3.2.3):* The connection is direct. In word2vec's Skip-gram model, you scan through a document and predict context words from a center word. In node2vec, we treat the graph as a "document" and generate "sentences" of nodes via random walks. The same Skip-gram objective with negative sampling is used to learn the embeddings. The only difference is how we generate the "sentences" — biased random walks instead of reading text sequentially.
-
-**Q4: Can node2vec be used for link prediction?**
-
-*A4 (paraphrased from paper, Section 3.3):* Yes. We extend node embeddings to edge embeddings using simple binary operators: average, Hadamard product, weighted-L1, and weighted-L2. These edge features can then be fed to any classifier for link prediction. We showed up to 12.6% improvement over prior methods on link prediction benchmarks.
-
-**Q5: What are the practical limitations of node2vec?**
-
-*A5 (paraphrased from paper, Section 5 and known discussions):* node2vec learns transductive embeddings — it cannot generalize to unseen nodes without re-running walks. The parameters p and q need tuning per dataset. The algorithm also assumes the graph is static; dynamic graphs require re-running the entire pipeline. These limitations motivated later work on inductive graph neural networks like GraphSAGE and GAT.
+**Q6: Can node2vec predict links?**
+Yes. Two node vectors are combined into an edge feature with an operator such as the average or the Hadamard product (Section 3.3, Table 1). The paper reports gains of up to 12.6% on link prediction (Section 1).
 
 ## Common Misconceptions
 
-1. **"node2vec and DeepWalk are essentially the same."** — No. While both use random walks + Skip-gram, DeepWalk uses uniform (unbiased) random walks, which is a special case of node2vec with p=1, q=1. The biased walk mechanism is the core innovation that gives node2vec its flexibility.
+1. **"q < 1 means BFS."**
+   *Correction:* q > 1 gives BFS-like walks that stay near the previous node; q < 1 gives DFS-like walks that move outward (Section 3.2.2).
 
-2. **"node2vec requires a GPU."** — No. The entire algorithm runs on CPU. Random walk generation and Skip-gram with negative sampling are both lightweight operations. The paper emphasizes scalability to millions of nodes on commodity hardware.
+2. **"node2vec always beats DeepWalk by a lot."**
+   *Correction:* on PPI the Macro-F1 gain over the best baseline was 1.3%, against 22.3% on BlogCatalog and 21.8% on Wikipedia (Section 4.3, Table 2).
 
-3. **"Setting q < 1 always gives better community detection."** — Not necessarily. The optimal p and q depend on the network structure and the downstream task. The paper shows that different settings reveal different organizational principles (homophily vs structural equivalence), and the best setting varies per dataset.
+3. **"node2vec is a graph neural network."**
+   *Correction:* it learns one free vector per node with a Skip-gram objective on sampled walks; there is no message passing over node features (Section 3).
 
-4. **"node2vec is a graph neural network."** — Technically, node2vec is a graph embedding / representation learning method, not a graph neural network (GNN). GNNs like GCN and GAT learn through message passing with differentiable aggregation. node2vec learns through random walk sampling + Skip-gram optimization. However, node2vec embeddings are often used as input features for GNNs.
+4. **"The notebook shows q = 0.5 recovers communities much better."**
+   *Correction:* over 5 seeds both settings reached NMI 1.000 on the notebook's small graph; only the silhouette score differed slightly (0.361 vs 0.315).
 
 ## Real Citations
 
-- Grover, A. & Leskovec, J. (2016). "node2vec: Scalable Feature Learning for Networks." KDD 2016. DOI: 10.1145/2939672.2939754
-- Perozzi, B., Al-Rfou, R., & Skiena, S. (2014). "DeepWalk: Online Learning of Social Representations." KDD 2014. (The prior work node2vec generalizes.)
-- Tang, J., Qu, M., Wang, M., Zhang, M., Yan, J., & Mei, Q. (2015). "LINE: Large-scale Information Network Embedding." WWW 2015. (The other prior work.)
-- Mikolov, T., Sutskever, I., Chen, K., Corrado, G., & Dean, J. (2013). "Distributed Representations of Words and Phrases and their Compositionality." NeurIPS 2013. (The Skip-gram with negative sampling that node2vec adapts.)
-- Hamilton, W., Ying, R., & Leskovec, J. (2017). "Inductive Representation Learning on Large Graphs." NeurIPS 2017 (GraphSAGE). (Later work that addresses node2vec's transductive limitation.)
+- Grover, A., & Leskovec, J. (2016). node2vec: Scalable Feature Learning for Networks. KDD 2016. arXiv:1607.00653.
+- Perozzi, B., Al-Rfou, R., & Skiena, S. (2014). DeepWalk: Online Learning of Social Representations. KDD 2014. (Uniform walks; the case p = q = 1)
+- Tang, J., Qu, M., Wang, M., Zhang, M., Yan, J., & Mei, Q. (2015). LINE: Large-scale Information Network Embedding. WWW 2015. (Baseline)
+- Mikolov, T., Sutskever, I., Chen, K., Corrado, G., & Dean, J. (2013). Distributed Representations of Words and Phrases and their Compositionality. NIPS 2013. (Skip-gram with negative sampling)
