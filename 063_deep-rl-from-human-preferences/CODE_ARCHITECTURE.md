@@ -5,102 +5,76 @@ nav_order: 1
 ---
 # Code Architecture — Deep RL from Human Preferences
 
-## Overview
-
-This notebook implements a simplified version of RLHF (Reinforcement Learning from Human Preferences) following Christiano et al. (2017). The pipeline has three alternating components:
-
-1. **Policy training** via PPO on a toy control task (CartPole-v1)
-2. **Simulated human preference elicitation** using a known oracle reward
-3. **Reward model training** on pairwise trajectory comparisons
+This document describes the notebook structure, key functions and classes, data flow, and the simplifications compared with the paper.
 
 ## Notebook Structure
 
-### Section 1: Environment Setup
-- Install/import dependencies (`gymnasium`, `torch`, `numpy`, `matplotlib`)
-- Create the CartPole-v1 environment
-- Define hyperparameters (segment length, number of preferences, PPO params)
+### 1. Setup & Imports
+Imports gymnasium, PyTorch, NumPy and matplotlib. Pins CPU floating-point behaviour (`MKL_CBWR=COMPAT`, `ATEN_CPU_CAPABILITY=default`, one thread) so Kaggle runs give the same numbers on different machines. Seeds Python, NumPy and PyTorch with 42, turns on deterministic algorithms, sets JPEG figures at dpi 80, and registers the atexit hook that saves the executed notebook on Kaggle.
 
-### Section 2: PPO Agent
-- **PolicyNetwork:** MLP that outputs action logits (2 actions for CartPole)
-- **ValueNetwork:** MLP that outputs state value estimate
-- **PPO class:** 
-  - `select_action()`: sample action from policy distribution
-  - `update()`: clipped surrogate loss + value loss + entropy bonus
-  - `collect_trajectories()`: roll out policy in env, store (s, a, r, logprob, value)
-- Data flow: state (4,) → policy → action logits (2,) → softmax → sample action
-- PPO update uses GAE (Generalized Advantage Estimation) for advantage computation
+### 2. Hyperparameters
+| Name | Value |
+|------|-------|
+| `SEGMENT_LENGTH` | 20 steps |
+| `PREFERENCES_PER_ROUND` | 20 pairs |
+| `REWARD_MODEL_EPOCHS`, `RM_BATCH` | 64 epochs, 16 pairs per minibatch |
+| `FALL_PENALTY` | −10 |
+| `REWARD_MODEL_RETRAIN_EVERY` | 5 iterations |
+| `TOTAL_ITERATIONS`, `PPO_STEPS` | 50, 2048 |
+| `PPO_EPOCHS`, `PPO_CLIP` | 4, 0.2 |
+| `GAMMA`, `GAE_LAMBDA` | 0.99, 0.95 |
+| `LR_POLICY`, `LR_VALUE`, `LR_REWARD` | 3e-4, 1e-3, 1e-3 |
+| `ENTROPY_COEF`, `HIDDEN_DIM`, `HUMAN_NOISE` | 0.01, 64, 0.0 |
 
-### Section 3: Reward Model
-- **RewardModelNetwork:** MLP that maps state → scalar reward (same input dim as policy)
-- Input: state (4,), Output: scalar reward
-- **RewardModel class:**
-  - `predict_reward(trajectory)`: sum of per-timestep rewards over a segment
-  - `train_on_preferences(preference_data)`: minimize cross-entropy loss using Bradley-Terry model
-    - `P(pref_A > pref_B) = sigmoid(r(A) - r(B))` where r is summed reward over segment
-    - Loss: binary cross-entropy between predicted preference probability and actual label
+### 3. PPO Agent
+`PolicyNetwork` (4 → 64 → 64 → 2, tanh) and `ValueNetwork` (4 → 64 → 64 → 1), separate. `PPOAgent` has `get_action` (samples from a Categorical), `compute_gae` (GAE with done flags) and `update` (clipped surrogate, value MSE, entropy bonus, 4 epochs).
 
-### Section 4: Simulated Human Oracle
-- **simulate_human_preference(seg_A, seg_B, true_reward_fn):**
-  - Compute true cumulative reward for each segment
-  - Return 1 if seg_A preferred, 0 if seg_B preferred
-  - Optional: add noise (flip label with probability ε) to simulate human inconsistency
-- The true environment reward (CartPole survival bonus) is used ONLY to generate preferences, never shown to the RL agent
+### 4. Reward Model
+`RewardModel`: 4 → 64 → 64 → 1 MLP giving r̂(s) per state. `train_reward_model` sums r̂ over each segment and minimises `binary_cross_entropy_with_logits(r̂_A − r̂_B, label)` on minibatches of 16 pairs for 64 epochs (Bradley-Terry, Eq. 1); a tie has target 0.5. `evaluate_reward_model` gives the accuracy on pairs that are not ties.
 
-### Section 5: Preference Collection Loop
-- During policy training, periodically sample pairs of trajectory segments
-- For each pair, call the simulated human oracle
-- Store (seg_A, seg_B, preference_label) in preference dataset
-- Segment length: ~20 steps (CartPole episodes are short)
+### 5. Simulated Human Oracle (`simulate_human_preference`)
+Scores each segment as the sum of true rewards plus −10 for the step where the pole fell (`terminated`), as in Appendix A. Returns 1, 0, or 0.5 for equal scores.
 
-### Section 6: Alternating Training Loop
-```
-for iteration in range(N):
-    1. Collect trajectories with current policy (reward from reward model)
-    2. Sample segment pairs, get simulated preferences, add to dataset
-    3. Retrain reward model on all preferences (few epochs of SGD)
-    4. Update policy with PPO using learned reward model
-    5. Log metrics: policy reward (true), reward model accuracy
-```
+### 6. Trajectory Collection & Preference Elicitation
+- `collect_trajectories`: runs the policy for 2048 steps with seeded resets. The reward for PPO is r̂(s), normalised to zero mean and unit standard deviation over the batch (Section 2.2.1). Rollouts are cut into 20-step segments of (state, action, true reward, terminated).
+- `elicit_preferences`: picks 20 random pairs of segments and asks the oracle.
 
-### Section 7: Evaluation & Visualization
-- Plot true reward vs. iterations (should increase)
-- Plot reward model accuracy on held-out preferences
-- Compare: PPO with true reward vs. PPO with learned reward model
-- Show sample trajectory segments and their predicted rewards
+### 7. Alternating RLHF Training Loop (`train_rlhf`)
+Each iteration: collect → elicit 20 pairs → every 5 iterations, measure accuracy on the new pairs (before training on them), then retrain the reward model on all pairs → PPO update. GAE gets all-zero done flags, so the RLHF agent sees one continuous episode and learns nothing from terminations (Appendix A). Logs the true episode reward (never used for training), accuracies and the share of ties.
 
-## Key Functions/Classes
+### 8. Baseline: PPO with True Reward (`train_ppo_baseline`)
+The same PPO agent trained on CartPole's true reward with normal episode ends.
 
-| Component | Class/Function | Purpose |
-|---|---|---|
-| Policy | `PolicyNetwork` | Maps state → action distribution |
-| Value | `ValueNetwork` | Maps state → value estimate |
-| PPO | `PPOAgent` | Policy gradient with clipped surrogate |
-| Reward Model | `RewardModel` | Maps state → scalar reward, trained on preferences |
-| Oracle | `simulate_human_preference()` | Generates preference labels from true reward |
-| Training | `train_rlhf_loop()` | Alternates preference collection, reward training, policy training |
+### 9–10. Run RLHF Training / Run PPO Baseline
+Run both loops; each prints progress every 10 iterations.
+
+### 11. Evaluation & Visualization
+Plots the true reward of both agents, reward-model accuracy (training pairs and new pairs), the number of preferences collected, and reward-model loss. Prints the accuracy on new pairs per retraining round and the share of ties in the first and last 10 iterations.
+
+### 12. Evaluate Final Agents (`evaluate_agent`)
+Runs each final policy (sampled actions) for 20 episodes with start seeds 1000 to 1019 and prints the mean ± standard deviation and the RLHF mean as a share of the baseline mean.
+
+### 13. Summary
+States the old oracle bug, the evaluation result (RLHF 190.4 ± 66.4 vs baseline 167.7 ± 49.2, with overlapping ranges and one seed), the reward model's accuracy on new pairs, the growth in ties, and how this toy differs from the paper.
 
 ## Data Flow / Shapes
 
 ```
-State: (4,)          # CartPole observation
-  → PolicyNetwork → logits (2,) → softmax → action (1,)
-  → ValueNetwork → value (1,)
-  → RewardModel → reward (1,)
-
-Trajectory segment: list of (state, action, ...) tuples, length ~20
-  → RewardModel summed over segment → scalar r(σ)
-  → Pair (r(σ_A), r(σ_B)) → sigmoid(r_A - r_B) → preference probability
+env (CartPole-v1) → 2048 × (state[4], action, r̂(state), log π, V, done)
+                  → segments: lists of 20 × (state[4], action, true reward, terminated)
+segments → oracle → (states_A[20, 4], states_B[20, 4], label ∈ {1, 0, 0.5})
+all pairs → reward model → r̂: state[4] → scalar
+r̂ (normalised) → GAE (no done flags) → PPO update
 ```
 
 ## Deliberate Simplifications vs. Full Paper
 
-1. **Toy environment:** CartPole-v1 instead of Atari/MuJoCo — keeps training under 30 min on GPU
-2. **Simulated human:** Oracle uses true env reward instead of real human comparisons — allows automated validation
-3. **Network architecture:** Simple MLPs instead of CNNs (no visual input)
-4. **Segment length:** 20 steps (shorter than paper's 25-50, appropriate for CartPole)
-5. **No asynchronous preference collection:** Paper uses parallel labeling; we do it synchronously in the training loop
-6. **Fewer preferences:** ~200-500 preferences instead of 700-5500, sufficient for CartPole's simplicity
-7. **Reward model retrained from scratch** each iteration on full dataset (paper uses incremental training)
-8. **No uncertainty modeling:** Paper fits reward model with ensemble; we use a single model
-9. **PPO instead of TRPO:** PPO is simpler and well-understood; paper used both
-10. **No pretraining:** Policy starts from random initialization (paper sometimes pretrains via imitation)
+| Aspect | Paper | This Notebook |
+|--------|-------|---------------|
+| Tasks | 8 MuJoCo tasks, 7 Atari games | CartPole-v1 |
+| RL algorithm | TRPO (robotics), A2C (Atari) | PPO |
+| Labels | real humans and a synthetic oracle | synthetic oracle with a fall penalty |
+| Reward model | ensemble, 1/e held out, ℓ2 tuning, 10% random-answer model | one MLP on states, no regularization |
+| Query selection | ensemble disagreement | random pairs |
+| Processes | asynchronous | alternating in one loop |
+| Scale | 700 to 5,500 human queries | 1,000 synthetic pairs, one seed |
