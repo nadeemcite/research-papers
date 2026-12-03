@@ -5,88 +5,58 @@ nav_order: 1
 ---
 # Code Architecture — Semi-Supervised Classification with Graph Convolutional Networks
 
-## Notebook Overview
+## Overview
 
-The notebook implements the Graph Convolutional Network (GCN) from Kipf & Welling (2017) entirely from scratch using NumPy, then validates it on Zachary's Karate Club graph for semi-supervised node classification:
-
-1. **Graph construction & preprocessing** — build the adjacency matrix, add self-loops, compute the symmetric-normalized propagation matrix D̃⁻¹ᐟ² Ã D̃⁻¹ᐟ²
-2. **GCN layer from scratch** — implement the propagation rule H' = σ(D̃⁻¹ᐟ² Ã D̃⁻¹ᐟ² H W) as a NumPy matrix operation
-3. **Two-layer GCN training** — train end-to-end with cross-entropy loss on a few labeled nodes, using gradient descent and manual backprop
-4. **Evaluation & visualization** — classify all nodes, plot the graph with predicted vs true labels, visualize learned embeddings via t-SNE
+The notebook builds a two-layer GCN in NumPy with a hand-written backward pass and Adam, and trains it on Zachary's karate club graph with 3 labelled nodes per class. It runs on CPU in seconds. The first version of this notebook failed (every node got the same class); Section 5 explains the bug and checks the fixed gradient numerically.
 
 ## Section-by-Section Breakdown
 
-### 1. Setup & Imports
-- Installs `networkx` and `scikit-learn` (pip-installable, Colab/Kaggle compatible)
-- Imports NumPy, NetworkX, scikit-learn (t-SNE), Matplotlib
-- Sets random seeds for reproducibility
+### 1. Setup & Imports (cell 2)
+- Imports `numpy`, `networkx`, `matplotlib` and scikit-learn's `TSNE`.
+- Saves figures as JPEG at dpi 80, registers the `atexit` hook that saves the executed notebook on Kaggle, and seeds NumPy with `SEED = 42`.
 
-### 2. Graph Construction
-- Loads Zachary's Karate Club graph from NetworkX (34 nodes, 78 edges, 2 communities)
-- Extracts the adjacency matrix A (34×34), node features (identity matrix or degree-based), and ground-truth labels
-- **Deliberate simplification:** The paper uses Cora (2,708 nodes, 5,429 edges, 7 classes), Citeseer, Pubmed, and NELL. We use the Karate Club graph so training completes in seconds and visualizations are interpretable. The math is identical — only the graph size differs.
+### 2. Graph Construction (cells 4–5)
+- `nx.karate_club_graph()`: 34 nodes, 78 edges in networkx.
+- `A = nx.to_numpy_array(G, weight=None)` gives an unweighted 0/1 adjacency matrix, as in the paper's karate club example (Appendix A.1).
+- Labels: 0 for the `Mr. Hi` faction and 1 for `Officer` (17 nodes each). The graph is drawn coloured by faction.
 
-### 3. Normalized Adjacency Matrix (Key Preprocessing)
-- `normalized_adjacency(A)`: Computes Ã = A + I (self-loops), then D̃ = degree matrix of Ã, then Â = D̃⁻¹ᐟ² Ã D̃⁻¹ᐟ²
-- The symmetric normalization ensures that high-degree nodes don't dominate aggregation
-- This single matrix Â is the entire "graph convolution" — applied at every layer via matrix multiply
-- Shape: Â is (N×N) where N=34; sparse in practice but dense here for simplicity
+### 3. Normalised Adjacency (cell 7)
+- `normalized_adjacency(A)` returns Â = D̃^(−1/2) (A + I) D̃^(−1/2) (Section 2.2, Eq. 8) and prints its first diagonal entries, row sums and a symmetry check.
 
-### 4. GCN Layer (from scratch)
-- `gcn_layer(H, W, A_norm, activation)`: Computes Z = A_norm @ H @ W, then applies activation (ReLU for hidden, softmax for output)
-- Parameters: W^(0) is (F_in × 16), W^(1) is (16 × C) where C=2 classes
-- Forward pass: H1 = ReLU(A_norm @ X @ W0), H2 = softmax(A_norm @ H1 @ W1)
-- **Deliberate simplification:** The paper uses weight initialization based on Glorot & Bengio (2010). We use simple random normal initialization scaled by input dimension.
+### 4. GCN Layer (cell 9)
+- `gcn_forward(X, W0, W1, A_hat)`: H1 = ReLU(Â X W0), Z = softmax(Â H1 W1) (Section 3.1, Eq. 9).
+- `init_weights` uses Glorot uniform initialisation (Section 5.2).
 
-### 5. Loss & Backpropagation
-- `cross_entropy(y_pred, y_true)`: Standard cross-entropy on labeled nodes only
-- Manual gradient computation through both layers:
-  - dL/dZ2 = (y_pred - y_onehot) / n_labeled  (softmax + CE gradient)
-  - dL/dH1 = A_norm.T @ (dL/dZ2 @ W1.T)  (gradient through propagation)
-  - dL/dW1 = H1.T @ (A_norm @ dL/dZ2)   (gradient through linear layer)
-  - ReLU mask: zero out gradients where H1 ≤ 0
-  - dL/dH0 = A_norm.T @ (ReLU_mask * (dL/dH1 @ W0.T))
-  - dL/dW0 = X.T @ (A_norm @ dL/dH1_masked)
-- Only labeled nodes contribute to the loss gradient, but all nodes participate in the forward pass and gradient propagation
+### 5. Semi-Supervised Training (cells 10–13)
+- **Inputs (cell 11):** X = I (34 × 34 one-hot features), 16 hidden units, 2 classes. W0 is 34 × 16 and W1 is 16 × 2. The first 3 nodes of each class are labelled: [0, 1, 2, 9, 14, 15].
+- **Loss and gradients (cell 12):** `cross_entropy_loss` averages over labelled nodes only. `gcn_backward` masks the output gradient, `dZ2 = (Z − Y) * mask / n_labelled`, and adds the L2 gradient `5e-4 * W0` on the first layer. An `Adam` class (learning rate 0.01) updates W0 and W1. A finite-difference check compares the analytic and numerical gradients; the saved run prints a maximum difference of 9.96e-11.
+- **Training (cell 13):** 200 epochs of full-batch Adam. Prints loss and accuracy every 50 epochs, then accuracy on labelled, all and unlabelled nodes and the misclassified node ids. Saved run: 1.0 / 0.8529 / 0.8214, misclassified [8, 24, 25, 28, 31].
 
-### 6. Training Loop
-- **Semi-supervised setup:** Label only a few nodes per class (e.g., 2-3 per community) — the "training mask"
-- Gradient descent with learning rate 0.01, 200 epochs
-- Track training accuracy and loss per epoch
-- **Deliberate simplification:** The paper uses Adam optimizer and trains for 200-1000 epochs. We use vanilla gradient descent with a fixed learning rate for transparency.
+### 6. Evaluation & Visualisation (cells 15–16)
+- Training loss and accuracy curves.
+- The graph drawn twice: true factions, and predictions with wrong nodes in orange (29 correct, 5 wrong).
 
-### 7. Evaluation & Visualization
-- **Node classification accuracy:** On all nodes, compare predicted class (argmax of output) with ground truth
-- **Graph visualization:** Draw the karate club graph with node colors showing:
-  - Ground-truth labels
-  - Predicted labels
-  - Side-by-side comparison highlighting misclassifications
-- **Embedding visualization:** Extract the 16-dim hidden layer representations, project to 2D with t-SNE, color by community — shows that GCN learns separable embeddings even with few labels
-- **Label propagation effect:** Show how classification accuracy improves as we vary the number of labeled nodes (1 to 10 per class), demonstrating the semi-supervised advantage
+### 7. Learned Embeddings (cell 18)
+- t-SNE of the 16-dimensional hidden layer H1, coloured by true faction and by prediction.
 
-## Data Flow / Shapes
+### 8. Varying the Number of Labels (cell 20)
+- For 1, 2, 3, 5, 8 and 10 labels per class (the first n nodes of each class), retrains from the same initial weights for 200 epochs and prints accuracy on all and unlabelled nodes. Saved unlabelled accuracy: 0.9375, 0.9333, 0.8214, 0.8333, 0.9444, 0.9286.
 
-```
-X (34×34)  →  GCN Layer 1  →  H1 (34×16)  →  GCN Layer 2  →  Z (34×2)  →  argmax → predictions (34,)
-   ↓              ↓                               ↓
- features    Â(34×34)@X(34×34)@W0(34×16)    Â(34×34)@H1(34×16)@W1(16×2)
-              + ReLU                          + softmax
-```
+### 9. Ablation: Propagation Matrix (cell 22)
+- `train_gcn(A_prop)` trains the same model (same seed, 3 labels per class) with a different matrix in both layers and returns accuracy on the 28 unlabelled nodes.
+- Saved run: symmetric normalisation with self-loops 0.8214, no self-loops 0.8214, row normalisation 0.8214, no normalisation (A + I) 0.9286, no graph (identity) 0.5000.
 
-- Input X: (N × F) = (34 × 34) — identity matrix (one-hot node features)
-- Hidden H1: (N × 16) — 16 hidden units
-- Output Z: (N × C) = (34 × 2) — 2 classes (the two karate club factions)
-- Normalized adjacency Â: (N × N) = (34 × 34) — precomputed, reused at every layer
+### 10. Summary (cell 23)
+- States what the saved run shows: the earlier failure and its cause, the fixed results, that removing the graph drops accuracy to 0.50, that this run does not show the paper's normalisation is better, and how the setup differs from the paper.
 
-## Deliberate Simplifications vs Full Paper
+## Differences from the Paper
 
-| Aspect | Paper | This Notebook |
-|--------|-------|----------------|
-| Dataset | Cora (2708 nodes, 7 classes) | Karate Club (34 nodes, 2 classes) |
-| Features | 1433-dim bag-of-words | Identity matrix (one-hot node IDs) |
-| Optimizer | Adam | Vanilla gradient descent |
-| Epochs | 200-1000 | 200 |
-| Weight init | Glorot/Bengio | Scaled random normal |
-| Dropout | Applied to features and layer | Not applied (toy dataset converges without it) |
-| Spectral theory | Full derivation from Chebyshev polynomials | Direct implementation of the simplified propagation rule |
-| Implementation | TensorFlow | Pure NumPy (from scratch) |
+| Item | Paper | Notebook |
+|---|---|---|
+| Data | Citeseer, Cora, Pubmed, NELL (Section 5.1); karate club with 4 modularity classes (Appendix A.1) | Karate club with 2 faction labels |
+| Labels | 20 per class (citation data); 1 per class (karate club, Appendix A.2) | 3 per class |
+| Optimiser | Adam, lr 0.01 (Section 5.2) | Adam, lr 0.01 |
+| Epochs | up to 200 with early stopping, window 10 (Section 5.2); 300 iterations for the karate club (Appendix A.2) | 200, no early stopping |
+| Regularisation | dropout 0.5, L2 5 · 10⁻⁴ on the first layer (Section 5.2) | L2 5 · 10⁻⁴ on the first layer, no dropout |
+| Hidden units | 16 (Section 5.2) | 16 |
+| Implementation | TensorFlow, sparse matrices (Section 3.2) | NumPy, dense matrices, manual gradients |

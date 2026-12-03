@@ -4,55 +4,57 @@ nav_order: 68
 permalink: "/067_semi-supervised-classification-graph-convolutional-networks/"
 ---
 # Semi-Supervised Classification with Graph Convolutional Networks (GCN)
+![GCN banner](../assets/banners/067.jpg)
 [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/semi-supervised-classification-graph-conv)
 
-
-**Paper:** Thomas N. Kipf, Max Welling. *Semi-Supervised Classification with Graph Convolutional Networks*. ICLR 2017. [arXiv:1609.02907](https://arxiv.org/abs/1609.02907)
-
+- **Paper:** [Semi-Supervised Classification with Graph Convolutional Networks](https://arxiv.org/abs/1609.02907)
+- **Authors:** Thomas N. Kipf, Max Welling
+- **Lab, year:** University of Amsterdam, 2016 (ICLR 2017)
+- **Video:** YouTube Short coming on 14 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
-Graph Convolutional Networks (GCNs) by Kipf & Welling introduced a simple, scalable, and highly influential architecture for semi-supervised node classification on graph-structured data. The core innovation is a **first-order approximation of spectral graph convolutions** that reduces the computationally expensive eigendecomposition of the graph Laplacian to a simple **normalized adjacency matrix propagation** step. Each GCN layer updates node representations by aggregating (weighted) features from immediate neighbors and applying a learned linear transformation followed by a nonlinearity — the propagation rule is **H' = σ(D̃⁻¹ᐟ² Ã D̃⁻¹ᐟ² H W)**, where Ã = A + I is the adjacency matrix with self-loops, D̃ is its degree matrix, H is the node feature matrix, and W is a learnable weight matrix. This elegant formulation scales linearly in the number of edges, requires no eigenvalue computation, and naturally encodes both node features and graph topology. The paper demonstrates that a 2-layer GCN with just a few labeled nodes per class achieves state-of-the-art results on citation networks (Cora, Citeseer, Pubmed) and a knowledge graph (NELL), outperforming methods that rely on graph-based regularization or random walks.
+The paper classifies nodes in a graph when only a few nodes have labels. It uses a neural network layer that mixes each node's features with its neighbours' features through a normalised adjacency matrix. A two-layer version of this Graph Convolutional Network (GCN) reached 70.3% accuracy on Citeseer, 81.5% on Cora, 79.0% on Pubmed and 66.0% on NELL, ahead of the baselines it was compared with (Section 6.1, Table 2).
 
-### Core Idea
+## What Problem Does It Solve
 
-The key insight is that spectral graph convolutions — defined in the Fourier domain via the eigendecomposition of the graph Laplacian L = UΛUᵀ — can be approximated by truncating the Chebyshev polynomial expansion to first order. This yields a filter that depends only on the normalized adjacency matrix, eliminating the need to compute any eigenvectors. The resulting layer performs a **localized first-order neighborhood aggregation**: each node gathers features from its direct neighbors (plus itself via self-loops), weights them by node degree (symmetric normalization), and passes the result through a learned linear projection. Stacking two such layers gives a receptive field of 2 hops, which turns out to be sufficient for many node-classification tasks. Semi-supervised learning is achieved by training the GCN end-to-end with cross-entropy loss on the small set of labeled nodes; the graph structure acts as a built-in inductive bias that propagates label information to unlabeled neighbors.
+In many graphs, such as citation networks, most nodes have no label, but linked nodes often share a label. Earlier graph-based methods added a graph Laplacian penalty to the loss, which assumes that connected nodes are likely to share the same label; the paper notes that edges need not encode similarity (Section 1, Eq. 1). The GCN instead feeds the graph into the model itself, so the model learns from both the node features and the links, and the gradient from a few labelled nodes also shapes the representations of the unlabelled ones (Section 1).
 
-### Key Method Details
+## Core Idea
 
-- **Graph convolution layer:** H^(l+1) = σ(D̃⁻¹ᐟ² Ã D̃⁻¹ᐟ² H^(l) W^(l)). The matrix D̃⁻¹ᐟ² Ã D̃⁻¹ᐟ² is precomputed once; each forward pass is a sparse matrix multiplication — O(\|E\|·d) where \|E\| is the number of edges and d the feature dimension.
-- **Self-loop augmentation:** Ã = A + I ensures each node aggregates its own features along with its neighbors'. Without self-loops, a node's own representation would be overwritten by its neighbors' in every layer.
-- **Symmetric normalization:** D̃⁻¹ᐟ² Ã D̃⁻¹ᐟ² scales each neighbor's contribution by 1/√(deg(j)·deg(i)), preventing high-degree nodes from dominating and stabilizing training.
-- **Two-layer architecture:** The paper's best models use just two GCN layers (16 hidden units → C output classes). The receptive field is 2 hops — surprisingly effective because most label homophily is local.
-- **Semi-supervised cross-entropy:** Only labeled nodes contribute to the loss, but all nodes participate in forward propagation. The graph structure propagates information from labeled to unlabeled nodes.
-- **Toy graph dataset (Karate Club / synthetic):** We use Zachary's Karate Club graph (34 nodes, 2 communities) or a small synthetic community graph, with a tiny feature matrix, so the entire pipeline trains in seconds and visualizations are clear.
-- **Relation to spectral theory:** The full spectral convolution gθ ⋆ x = U gθ(Λ) Uᵀx requires O(N³) eigendecomposition. The Chebyshev approximation (Defferrard et al., 2016) reduces this to O(K\|E\|). Kipf & Welling further simplify to K=1 with a single parameter per filter, yielding the linear propagation rule above — the simplest possible spectral filter that still captures local structure.
+Spectral graph convolutions multiply a signal by a filter in the eigenbasis of the graph Laplacian (Section 2.1). The paper keeps only the first-order term of a Chebyshev approximation of that filter and uses a single parameter per filter (Section 2.2). To keep repeated application stable, it uses the **renormalisation trick**: Ã = A + I and the propagation matrix D̃^(−1/2) Ã D̃^(−1/2) (Section 2.2, Eq. 8). Each layer then computes H' = σ(D̃^(−1/2) Ã D̃^(−1/2) H W), which costs time linear in the number of edges (Section 3.2).
 
-### What problem does it solve?
+## Key Method Details
 
-Imagine you're a teacher with a big classroom of students, and you only have time to read the essays of a few of them — maybe 5 out of 30. But you notice that students who sit together and chat tend to write about similar topics. Can you guess what the rest of the class wrote about, just from those 5 essays and the seating chart?
+- **Model:** two layers, Z = softmax(Â ReLU(Â X W⁽⁰⁾) W⁽¹⁾) with Â = D̃^(−1/2) Ã D̃^(−1/2) precomputed once (Section 3.1, Eq. 9).
+- **Loss:** cross-entropy over the labelled nodes only (Section 3.1, Eq. 10).
+- **Training:** Adam with learning rate 0.01, up to 200 epochs, early stopping with a window of 10 epochs, Glorot initialisation, dropout 0.5, L2 regularisation 5 · 10⁻⁴ on the first layer, 16 hidden units (Section 5.2).
+- **Data:** Citeseer, Cora and Pubmed with 20 labels per class, and NELL with one label per class (Section 5.1).
+- **Propagation models:** the renormalised matrix beat Chebyshev filters, the first-order model, the single-parameter model and an MLP on all three citation datasets (Section 6.2, Table 3).
 
-That's exactly what GCN solves. It looks at a network — like a social network where people are connected if they're friends — and combines two sources of information: (1) what each person is "about" (their features, like their essay), and (2) who they're connected to (the friendship links). Even if you only label a few people (say, "this person likes sports"), the GCN passes that information along the friendship links. Since friends tend to share interests, the label spreads to neighbors, and neighbors of neighbors, automatically. After just two rounds of this message-passing, the network can confidently guess the interests of everyone — even the people whose essays you never read.
+### Simplifications in This Notebook
 
-This is incredibly useful in real life: predicting what products someone will like based on their friends' purchases, classifying proteins by function based on their interaction networks, or recommending papers based on citation links — all with very few labeled examples.
+- **Graph:** Zachary's karate club (34 nodes) from networkx, unweighted, with one-hot node features (X = I).
+- **Labels:** the 2 factions from the `club` attribute, not the 4 modularity-based classes in the paper's karate club example (Appendix A.1).
+- **Training:** NumPy with a hand-written backward pass and Adam; 3 labelled nodes per class, 200 epochs, no dropout, no early stopping, one seed.
 
-### Influence
+### What the Notebook Result Shows
 
-With over 40,000+ citations, the GCN paper is one of the most influential works in graph representation learning and geometric deep learning. It established the message-passing paradigm that underpins virtually all modern graph neural networks: GraphSAGE (Hamilton et al., 2017), GAT (Veličković et al., 2018), GIN (Xu et al., 2019), and the broader family of MPNNs. The first-order spectral approximation became the standard "graph conv" layer in PyTorch Geometric and DGL. The paper also inspired theoretical analyses of over-smoothing (Li et al., 2018), expressiveness bounds (Morris et al., 2019), and scaling laws for GNNs. Kipf & Welling later authored the widely-cited "Variational Graph Auto-Encoders" (2016) extending GCNs to unsupervised link prediction. The combination of spectral theory with practical deep learning made graph neural networks accessible to the broader ML community for the first time.
+- **The earlier version failed:** its saved run predicted the same class for every node (accuracy 0.50). An unmasked output gradient, weighted edges and gradient descent at learning rate 0.5 were the cause. After the fix the analytic gradient matches a numerical gradient (max error 9.96e-11).
+- **The fixed GCN works on this graph:** with 6 labelled nodes it reaches 0.8214 accuracy on the 28 unlabelled nodes (0.8529 on all 34). The same model without the graph scores 0.5000.
+- **The paper's normalisation is not shown to be better here:** symmetric normalisation, no self-loops and row normalisation all reach 0.8214, and plain A + I reaches 0.9286, in one run on a 34-node graph.
 
----
+## Influence
 
-**Kaggle:** [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/semi-supervised-classification-graph-conv)
+The authors released a TensorFlow implementation ([tkipf/gcn](https://github.com/tkipf/gcn)), and Kipf wrote an explanatory [blog post](https://tkipf.github.io/graph-convolutional-networks/). PyTorch Geometric's [GCNConv](https://pytorch-geometric.readthedocs.io/en/latest/generated/torch_geometric.nn.conv.GCNConv.html) layer implements the paper's propagation rule. OpenAlex lists about 46,300 citations ([46,281 when checked on 3 December 2026](https://openalex.org/W2519887557)).
 
 ---
 
 ## Resources
 
-**Kaggle Notebook:** [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/semi-supervised-classification-graph-conv)
-
 | File | Description |
 |------|-------------|
 | [README.md](README.md) | This overview — a 5-minute read covering the paper's summary, core idea, key method details, influence, and a plain-English explanation of the problem it solves |
-| [solution.ipynb](https://nbviewer.org/github/nadeemcite/research-papers/blob/main/067_semi-supervised-classification-graph-convolutional-networks/solution.ipynb) | Complete from-scratch PyTorch implementation of the paper's architecture, with training loops, visualizations, and worked examples |
+| [solution.ipynb](https://nbviewer.org/github/nadeemcite/research-papers/blob/main/067_semi-supervised-classification-graph-convolutional-networks/solution.ipynb) | From-scratch NumPy two-layer GCN on the karate club graph, with a gradient check, a label-count sweep and a propagation-matrix ablation |
 | [CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md) | Section-by-section breakdown of the notebook — what each cell does, data flow, tensor shapes, and key design decisions |
-| [TALK.md](TALK.md) | Press coverage, blog posts, interview Q&A, citations, and common misconceptions about the paper |
+| [TALK.md](TALK.md) | Press coverage, Q&A (answers from the paper), citations, and common misconceptions about the paper |
