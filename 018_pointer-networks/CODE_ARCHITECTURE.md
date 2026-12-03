@@ -3,135 +3,67 @@ title: "Pointer Networks: Code architecture"
 parent: "018 Pointer Networks"
 nav_order: 1
 ---
-# Code Architecture — Pointer Networks Notebook
+# Code Architecture — Pointer Networks
 
 ## Overview
 
-The notebook implements a Pointer Network (Ptr-Net) from scratch in PyTorch, trains it to solve small convex-hull problems, and visualizes the pointer attention path over input points. The model uses an LSTM encoder-decoder architecture where the attention mechanism acts as a pointer — at each decoding step, the attention distribution over encoder hidden states directly produces the probability of selecting each input point as the next output. No fixed output vocabulary is used; the "vocabulary" is dynamically the set of input points.
+The notebook implements a Pointer Network in PyTorch: an LSTM encoder, an LSTM decoder and additive attention whose softmax over input positions is the output distribution. It trains the model on random planar convex hulls (5–50 points), evaluates it on held-out point sets of 5–50, 55–65 and 75–85 points with greedy decoding, plots predictions and attention, and trains a second model to sort lists of numbers.
+
+## The bug that was fixed
+
+The earlier version set the end-of-sequence (EOS) target to `n`, the number of points in each example. The model appends its EOS position after the `max_n` positions of the padded batch, so for every example with `n < max_n` the target pointed at a masked padding position whose logit was −∞. The cross-entropy was therefore infinite, the printed training loss was `inf` in every epoch, and the model never learned to stop (sorting exact-match accuracy 0.00%). `collate_fn` and `sort_collate_fn` now set the EOS target to `max_n`, and training asserts that the loss is finite.
 
 ## Section-by-Section Breakdown
 
-### 1. Setup & Imports
-- PyTorch, NumPy, Matplotlib
-- Device detection (GPU if available)
-- Reproducibility seeding
+### 1. Setup & Imports (cell 2)
+- Imports `torch`, `numpy` and `matplotlib`; saves figures as JPEG at dpi 80; registers the `atexit` hook that saves the executed notebook on Kaggle.
+- Seeds Python, NumPy and PyTorch with `SEED = 42` and turns on deterministic algorithms.
 
-### 2. Synthetic Data Generation (`generate_convex_hull_example`)
-Generates random 2D point sets and computes their convex hull using the monotone-chain algorithm. The output is the sequence of indices (into the input array) that form the hull boundary in clockwise/counterclockwise order.
+### 2. Convex hull data (cell 4)
+- `convex_hull_indices`: Andrew's monotone chain, counter-clockwise, rotated to start at the hull point with the lowest index (Section 3.1 of the paper).
+- `generate_dataset(n_samples, min_points, max_points)`: points uniform in the unit square, a random size per example. Shows one 20-point example.
 
-**Key functions:**
-- `generate_convex_hull_example(n_points, coord_range=10)`: Returns `(points, hull_indices)` where `points` is an `(n_points, 2)` array of random floats and `hull_indices` is a list of indices forming the convex hull.
-- `generate_dataset(n_samples, min_points, max_points)`: Creates a dataset of varying-length point sets with their hull solutions.
+### 3. Dataset & DataLoader (cell 6)
+- `ConvexHullDataset` returns points `(n, 2)`, target = hull indices + EOS, and `n`.
+- `collate_fn` pads points to `max_n`, builds the padding mask (1 = padding), pads targets with −1 and sets the EOS target to `max_n`.
+- 50,000 training examples and 500 test examples with 5–50 points; 100 examples each with 55–65 and 75–85 points.
 
-**Data shapes:**
-- Input points: `(n_points, 2)` — float coordinates
-- Target output: `(hull_length,)` — integer indices into the input array
-- Note: hull length varies per example (depends on point distribution)
+### 4. Pointer Network (cell 8)
+- `PointerNet(input_dim, hidden_dim=128)`: LSTM encoder and LSTM decoder (both 128 units), attention `u_j = vᵀ tanh(W_s s_t + W_e e_j)`.
+- A zero vector is appended to the encoder outputs as the EOS position; padding positions are masked to −∞ before the softmax.
+- The decoder's first input is a zero vector; afterwards it is the coordinates of the chosen point (teacher forcing in training), looked up in one indexed operation. The decoder starts from the encoder's final state.
+- `predict`: greedy decoding until every example has pointed at EOS or `max_output_len` steps.
 
-### 3. Input Representation (`PointSequence` dataset)
-- Each point (x, y) is represented as a 2D vector fed to the encoder LSTM
-- Special start-of-sequence (SOS) and end-of-sequence (EOS) tokens are added to the decoder input/output
-- Sequences are padded to the maximum length in each batch for efficient batching
-- A separate index `n_points` is reserved as the EOS token position
+### 5. Training (cell 10)
+- Cross-entropy at each decoder step over real target steps (EOS included), averaged; Adam with learning rate 10⁻³; gradient-norm clipping at 2.0 (as in Section 4.1); batch 128; 50 epochs; teacher forcing throughout.
+- Prints the loss every 5 epochs, asserts that all losses are finite, and plots the loss curve.
 
-**Key class:** `PointSequenceDataset(torch.utils.data.Dataset)`
-- `__getitem__(i)`: returns `(points_tensor, hull_indices_tensor, n_points)`
-- Padding masks are used to handle variable-length sequences
+### 6. Evaluation (cell 12)
+- `evaluate_model`: sequence accuracy (prediction equals the true hull up to the starting point) and point accuracy (fraction of true hull points that appear anywhere in the prediction), for the three test sets.
 
-### 4. Pointer Network Model (`PointerNet`)
+### 7. Predictions (cell 14)
+- For 3 test examples: true and predicted hulls over the points, and the order in which points were chosen.
+- The printed `Match` line compares the sets of indices only (order and repeats are ignored), so it is more lenient than the sequence accuracy in Section 6.
 
-The core model: an LSTM encoder + LSTM decoder with pointer attention.
+### 8. Attention heatmaps (cell 16)
+- Softmax of the pointer logits under teacher forcing for 2 test examples.
 
-**Key class:** `PointerNet(nn.Module)`
+### 9. Sorting (cell 18)
+- 20,000 training and 500 test lists of 5–30 distinct values from {0, 0.001, …, 0.999}; target = indices in ascending order + EOS.
+- `PointerNet(input_dim=1, hidden_dim=128)`, 30 epochs with the same training function; exact-match accuracy with greedy decoding; one example; loss curve.
 
-**Components:**
-- **Encoder:** `nn.LSTM(input_size=2, hidden_size=hidden_dim, batch_first=True)` — processes the input point sequence. Outputs encoder hidden states `e_1, ..., e_n` of shape `(batch, n_points, hidden_dim)`.
-- **Decoder:** `nn.LSTM(input_size=2, hidden_size=hidden_dim, batch_first=True)` — generates output positions. At each step, receives the previously selected point (or SOS token for the first step).
-- **Pointer attention:** Two linear projections `W_s` (decoder state) and `W_e` (encoder state) map to a shared attention space. The score for encoder state j at decoder step t is: `u_j = v^T tanh(W_s s_t + W_e e_j)`, normalized via softmax over input positions. A mask excludes padding positions.
+### 10. Summary (cell 19)
+- What the saved run shows, using only the printed numbers: finite loss (0.2411 after 50 epochs), exact-hull accuracy 43.40% / 20.00% / 14.00% on the three test sets, the repeated-point mistakes, and the failed sorting bonus (5.20%).
+- Added after the Kaggle run; the code cells and their outputs are exactly those of Kaggle version 4.
 
-**Key methods:**
-- `forward(points, target_hull, n_points, teacher_forcing_ratio=1.0)`:
-  1. Encode input points → encoder hidden states `(batch, max_n, hidden_dim)`
-  2. Initialize decoder with SOS token
-  3. For each decoder step (up to max output length):
-     - Compute attention scores over all encoder positions
-     - Apply padding mask
-     - softmax → pointer probability distribution `(batch, max_n)`
-     - If teacher forcing: next decoder input = points[batch, target[step]]
-     - Else: next decoder input = points[batch, argmax(pointer_probs)]
-  4. Return pointer_logits (list of `(batch, max_n)` tensors) and predicted indices
+## Differences from the Paper
 
-**Architecture parameters:**
-- Hidden dimension: 128 (paper uses 512)
-- Input dimension: 2 (x, y coordinates)
-- LSTM layers: 1 (paper uses 1 for encoder, 1 for decoder)
-- Maximum input length: 50 points (same as paper's training range)
-
-### 5. Training Loop
-
-- **Loss:** Cross-entropy loss over the pointer distribution at each decoder step. The target is the index of the correct hull point. EOS is handled with a special index.
-- **Optimizer:** Adam, learning rate 1e-3 (paper uses Adam with lr scheduling)
-- **Teacher forcing:** Always on during training (paper uses teacher forcing)
-- **Batch size:** 128 (paper uses 128)
-- **Epochs:** 50 (paper trains for ~1000 epochs; reduced for GPU runtime)
-- **Curriculum:** Training data includes point sets of sizes 5–50 (paper uses 5–50)
-
-**Training data shapes:**
-- Batch of points: `(batch, max_n, 2)`
-- Batch of hull indices: `(batch, max_hull_len)` — padded
-- Lengths tensor: `(batch,)` — actual number of points per example
-
-### 6. Evaluation
-- Generate test point sets of various sizes (including sizes larger than training max)
-- Measure accuracy: percentage of correctly predicted hull sequences (exact match)
-- Measure point-level accuracy: percentage of individual hull indices correctly predicted
-- Report generalization to unseen lengths (e.g., train on 5–30, test on 35–50)
-
-### 7. Pointer Path Visualization
-- For sample test cases, plot the 2D point cloud with the predicted hull and true hull overlaid
-- Visualize the attention distribution at each decoder step as a heatmap over input points
-- Show the pointer "path": which points were selected in order, with arrows connecting them
-- Highlight mismatches between predicted and true hull
-
-### 8. Sorting Task (Bonus)
-- As a secondary task, apply the same Pointer Network to sort sequences of numbers
-- Input: a sequence of random numbers; output: the indices that would sort them
-- Demonstrates the generality of the pointer mechanism beyond geometric problems
-
-## Data Flow
-
-```
-Input points (n, 2)  →  [LSTM Encoder]  →  Encoder hidden states (n, hidden_dim)
-                                                        ↓
-SOS token (1, 2)  →  [LSTM Decoder]  →  Decoder state s_t (1, hidden_dim)
-                                                        ↓
-                              [Pointer Attention: u_j = v^T tanh(W_s s_t + W_e e_j)]
-                                                        ↓
-                              softmax(u_j) → pointer distribution (n,)
-                                                        ↓
-                              argmax → predicted index → points[index] → next decoder input
-                                                        ↓
-                              Repeat until EOS predicted
-                                                        ↓
-                              Output: sequence of indices [i_1, i_2, ..., i_k]
-```
-
-## Deliberate Simplifications vs Full Paper
-
-| Aspect | Paper | This Notebook |
-|--------|-------|---------------|
-| Tasks | Convex hull, Delaunay triangulation, TSP | Convex hull + sorting |
-| Hidden dimension | 512 | 128 |
-| Training range | 5–50 points | 5–50 points (same) |
-| Test generalization | Up to 500–1000 points | Up to 80 points |
-| LSTM layers | 1 (encoder + decoder) | 1 (same) |
-| Epochs | ~1000 | 50 |
-| Beam search | Beam size 5 at inference | Greedy decoding (argmax) |
-| Attention mechanism | Bahdanau additive attention | Bahdanau additive (same) |
-| Data size | 10M training examples | ~10K training examples |
-| TSP | Full TSP with near-optimal comparison | Not included (focus on convex hull) |
-| Delaunay | Triangle prediction with 3-index output | Not included |
-| Curriculum learning | Not used | Not used (same) |
-| Evaluation | Exact sequence match + point accuracy | Same metrics |
-
-The simplifications keep the notebook self-contained and runnable within a Kaggle GPU session (~15 min) while preserving the core architecture: LSTM encoder-decoder with pointer attention, variable-length output dictionary, teacher-forced training, and generalization to longer sequences.
+| | Paper | Notebook |
+|---|---|---|
+| Hidden units | 256 or 512 | 128 |
+| Training examples | 1M | 50,000 (hulls), 20,000 (sorting) |
+| Optimiser | SGD, learning rate 1.0, uniform init in [−0.08, 0.08] | Adam, learning rate 10⁻³, PyTorch default init |
+| Decoding | Beam search | Greedy |
+| Test sizes | n = 5 to 500 | 5–50, 55–65, 75–85 |
+| Tasks | Convex hull, Delaunay, TSP | Convex hull, sorting |
+| Metrics | Accuracy and area coverage | Sequence accuracy and point accuracy |
