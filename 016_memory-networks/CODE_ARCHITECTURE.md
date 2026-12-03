@@ -3,132 +3,66 @@ title: "Memory Networks: Code architecture"
 parent: "016 Memory Networks"
 nav_order: 1
 ---
-# Code Architecture — Memory Networks Notebook
+# Code Architecture — Memory Networks
 
 ## Overview
 
-The notebook implements a simplified Memory Network (MemNN) with an external memory matrix over short facts, trains it on a toy bAbI-style question-answering task, and visualises which memory slot the model attends to when answering each question.
+The notebook generates a small version of the paper's simulated world, builds a Memory Network with the I, G, O and R parts and the write-time features of Section 3.4, trains it with the margin ranking loss of Eqs. 6–8, and compares k = 2 (+time), k = 1 (+time), k = 2 without time and an LSTM baseline. Everything runs on the CPU.
+
+## The bug that was fixed
+
+The earlier generator asked each question after the whole story but used facts from any point in it, so some answers contradicted the story, and it had no time features, so the model could not prefer the latest fact. Questions are now asked during the story, each with only the facts written before it, and the model has the pairwise write-time scoring.
 
 ## Section-by-Section Breakdown
 
-### 1. Setup & Imports
-- Installs and imports `torch`, `torch.nn`, `numpy`, `matplotlib`.
-- Sets random seed for reproducibility.
-- Detects CUDA (Kaggle provides Tesla P100/T4 GPUs).
+### 1. Setup & Imports (cell 2)
+- Imports PyTorch, NumPy and Matplotlib; saves figures as JPEG at dpi 80; registers the `atexit` hook that saves the executed notebook on Kaggle.
+- Seeds Python, NumPy and PyTorch with `SEED = 42`, turns on deterministic algorithms, uses the CPU.
 
-### 2. bAbI-Style Task Data Generator
-Generates simulated stories in the style of the paper's simulated world: characters move between rooms, pick up and drop objects, and questions are asked about locations.
+### 2. Simulated-world data (cell 4)
+- `generate_story(seed)`: 4 actors, 3 objects, 5 rooms; 4 starting moves, then 10–20 random actions (move, pick up, drop). After each action a question is asked with probability 0.6.
+- Question kinds: **actor** ("Where is Joe?", one support: the latest move) and **actor+object** ("Where is the milk?", two supports: the latest fact about the object and the move that says where it is).
 
-**Key function:**
-- `generate_babi_story()`: Creates a random story with 4 characters, 3 objects, 5 rooms. Characters perform actions (go to room, pick up object, drop object). Generates questions like "Where is the milk now?" and "Where is Joe?" with labeled supporting facts.
-- Returns: list of (sentence, is_question, answer, supporting_facts) tuples.
+### 3. Vocabulary and features (cell 6)
+- `Vocabulary.bow`: bag of words over a 27-word vocabulary.
+- 1,000 training stories (8,979 questions) and 200 test stories (1,841 questions); each example keeps only the facts visible when the question is asked.
 
-**Data flow:**
-```
-Random seed → Generate story sentences (actions) → Generate questions with labels
-→ Return (story_lines, questions, answers, supporting_fact_indices)
-```
+### 4. Memory Network (cell 8)
+- `MemNN(W, embed_dim=100, k, use_time)`: `U_O` of size 100 × (3W + 3) and `U_R` of size 100 × 3W.
+- `mem_scores`: the score a_i of each memory and the weight b of the "older" feature; `pair_score(i, j) = a_i − a_j + b·[i older than j]`.
+- `retrieve_one`: loops over the memories keeping the winner (with time) or takes the arg max (without).
+- `answer`: first hop on x, second hop on [x, m_o1] (for k = 2), then ranks the 5 rooms with `U_R`.
+- `ranking_loss_memory`: margin loss against 10 sampled negative memories, pairwise in both directions when time is used.
 
-**Deliberate simplification vs paper:**
-- The paper uses a fully automated grammar simulator with 4 characters, 3 objects, 5 rooms. We replicate this but with a simplified vocabulary.
-- The paper's large-scale QA task (14M facts from ReVerb) is not included — we focus on the simulated world task only.
+### 5. Training (cell 10)
+- Embedding dimension 100, SGD with learning rate 0.01, margin 0.1, 10 epochs, one question at a time (Section 5.2 settings).
+- Loss = first-hop loss + second-hop loss (k = 2) + answer ranking loss. For actor questions the second hop is trained to return the single support again.
+- Trains k = 2 (+time), k = 1 (+time) and k = 2 without time with the same seed.
 
-### 3. Vocabulary & Encoding
-- `Vocabulary` class: Maps words to integer indices. Built from all stories in the training set.
-- `encode_sentence(words, vocab)`: Converts a sentence (list of words) to a bag-of-words vector — a binary vector of length \|W\| indicating which words are present.
-- Three separate embedding spaces are used for the scoring function (matching the paper's D = 3\|W\|): one for memory slots (Φ_y), one for input questions (Φ_x input), one for supporting memories (Φ_x memory).
+### 6. Training curves (cell 12)
+- Mean loss per epoch for the three models.
 
-**Shapes:**
-- Bag-of-words vector: `(vocab_size,)` — binary
-- Memory matrix: `(max_memory, vocab_size)` — each row is a sentence's BoW vector
-- Embedding matrix U: `(embed_dim, 3 * vocab_size)`
+### 7. Evaluation (cell 14)
+- Answer accuracy per question kind and overall, and the fraction of questions where the retrieved memories are exactly the true supports.
 
-### 4. Memory Network Model (`MemNN`)
-The core model with four components (I, G, O, R) implemented as a PyTorch `nn.Module`.
+### 8. LSTM baseline (cell 16)
+- `LSTMQA`: one LSTM layer of 128 units over the visible facts and the question (bags of words), then a linear layer over the 5 rooms; Adam, learning rate 10⁻³, 10 epochs.
 
-**Key parameters:**
-- `vocab_size`: Size of the vocabulary
-- `embed_dim`: Embedding dimension (paper uses 100)
-- `max_memory`: Maximum number of memory slots
-- `k_hops`: Number of supporting memories to retrieve (paper uses 2)
+### 9. Memory scores for one question (cell 18)
+- Bar plot of the first-hop scores for one actor+object test question with at least 10 facts; prints the time weight b and the retrieved and true supports.
 
-**Component implementations:**
-- **I (Input):** `encode_sentence()` — bag-of-words encoding of input text
-- **G (Generalization):** `write_memory()` — stores each new sentence in the next available memory slot (simple slot writing per Eq. 1)
-- **O (Output):** `retrieve_memories()` — scores all memory slots against the question using embedding model `s_O(x, m_i) = Φ_x(x)^T U_O^T U_O Φ_y(m_i)`, retrieves top-k via argmax. For k=2, the second retrieval conditions on [question, first_retrieved_memory].
-- **R (Response):** `generate_response()` — ranks all candidate words using `s_R([x, m_o1, m_o2], w) = Φ_x([x, m_o1, m_o2])^T U_R^T U_R Φ_y(w)`, returns argmax word.
+### 10. Example predictions (cell 20)
+- Predictions and retrieved facts of the k = 2 and k = 1 models for four test questions.
 
-**Scoring function (Eq. 5):**
-```python
-def score(x_bow, y_bow, U, embed_dim):
-    # x_bow: (batch, D), y_bow: (batch, D)
-    ex = x_bow @ U.T  # (batch, embed_dim)
-    ey = y_bow @ U.T  # (batch, embed_dim)
-    return (ex * ey).sum(dim=1)  # (batch,) — dot product in embedding space
-```
+### 11. Summary (cell 21)
+- What the saved run shows, using only the printed numbers.
 
-**Data flow for a single question:**
-```
-Question text → encode → BoW (D=3|W|)
-                ↓
-Memory slots (N × D) → score each slot → argmax → o1 (first supporting memory)
-                ↓
-[q_bow, o1_bow] → score remaining slots → argmax → o2 (second supporting memory)
-                ↓
-[q_bow, o1_bow, o2_bow] → score all words → argmax → response word
-```
+## Differences from the Paper
 
-### 5. Training Loop
-- **Loss:** Margin ranking loss (hinge loss) per the paper's Eqs. 6-8. For each question with true supporting memories m_o1, m_o2 and true answer r:
-  - `L_O1 = Σ max(0, γ - s_O(x, m_o1) + s_O(x, f̄))` — push correct memory above negatives
-  - `L_O2 = Σ max(0, γ - s_O([x, m_o1], m_o2) + s_O([x, m_o1], f̄′))`
-  - `L_R = Σ max(0, γ - s_R([x, m_o1, m_o2], r) + s_R([x, m_o1, m_o2], r̄))`
-  - Total loss = L_O1 + L_O2 + L_R
-- **Optimizer:** SGD with learning rate 0.01 (per paper)
-- **Margin γ:** 0.1 (per paper)
-- Negative sampling: randomly sample a subset of non-supporting memories as negatives rather than computing over all.
-- **Epochs:** 10 (per paper)
-
-### 6. Evaluation & Attention Visualisation
-- Tests the trained model on held-out stories.
-- For each test question, shows: the story, the question, the predicted answer vs. true answer, and which memory slots were retrieved (the attention).
-- Visualises memory attention scores as a bar chart showing the model's relevance score for each memory slot when answering a question.
-
-**Key visualisation:**
-```python
-# For each test question, show attention over memory slots
-scores = model.score_all_memories(question_bow, memory_matrix)
-# Plot bar chart: x = memory slot index, y = relevance score
-```
-
-### 7. Comparison with Baseline (RNN/LSTM)
-- Implements a simple LSTM baseline that processes the story word-by-word and predicts the answer.
-- Compares accuracy between MemNN and LSTM on the same bAbI-style task.
-- Replicates the paper's finding that MemNN with k=2 vastly outperforms LSTM on questions requiring multi-hop reasoning.
-
-### 8. Summary
-- Prints final accuracy table (MemNN vs LSTM)
-- Shows example predictions with retrieved memory slots
-
-## Key Classes/Functions Summary
-
-| Component | Class/Function | Purpose |
-|-----------|---------------|---------|
-| Data | `generate_babi_story()` | Generate simulated world stories with questions |
-| Encoding | `Vocabulary`, `encode_sentence()` | Word-to-index mapping, BoW encoding |
-| Model | `MemNN(nn.Module)` | Full memory network with I, G, O, R components |
-| Training | `train_memnn()` | Training loop with margin ranking loss |
-| Evaluation | `evaluate_memnn()` | Test accuracy and attention extraction |
-| Visualisation | `plot_memory_attention()` | Bar chart of memory slot relevance scores |
-| Baseline | `BaselineLSTM(nn.Module)` | Simple LSTM baseline for comparison |
-
-## Deliberate Simplifications vs Full Paper
-
-1. **No time features (Section 3.4):** The paper adds temporal features to model write time. We use a simplified version without the time-aware triple scoring `s_Ot`.
-2. **No word-sequence segmentation (Section 3.2):** We assume inputs are already segmented into sentences.
-3. **No memory hashing (Section 3.3):** Our memory is small enough to score all slots directly.
-4. **No unseen word modeling (Section 3.5):** We assume a fixed vocabulary.
-5. **No bag-of-words exact match features (Section 3.6):** We use pure embedding-based scoring.
-6. **No large-scale QA task (Section 5.1):** We only implement the simulated world task.
-7. **Single-word answers only:** We use the ranking-based R component (Eq. 4), not the RNN-based response generation.
-8. **Simplified vocabulary:** The paper's grammar generates diverse sentence structures; we use a simplified but faithful version covering the key reasoning patterns.
+| | Paper | Notebook |
+|---|---|---|
+| Data | Simulation with difficulty 1 and 5, plus "where was X before" questions, single-word and sentence answers | Generated stories, latest-state questions only, single-word answers |
+| Large-scale QA, hashing, unseen words | Sections 3.3, 3.5, 5.1 | Not implemented |
+| Write-time features | Question, y and y′ order | Only "y older than y′" varies |
+| LSTM baseline | Language model trained with backpropagation through time on answer words | Classifier over the 5 rooms, Adam |
+| Seeds | — | One seed |

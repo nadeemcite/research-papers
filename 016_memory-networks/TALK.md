@@ -3,52 +3,49 @@ title: "Memory Networks: Talk & Q&A"
 parent: "016 Memory Networks"
 nav_order: 2
 ---
-# TALK.md — Memory Networks: Coverage, Q&A, and Citations
+# Memory Networks — Talks, Press, and Discussion
 
 ## Press & Blog Coverage
 
-1. **Facebook AI Research (FAIR) — 2014/2015** — Memory Networks was one of FAIR's early flagship publications. Jason Weston presented the work at multiple venues, describing how explicit readable/writable memory could overcome the memory bottleneck of RNNs and LSTMs in question answering.
+1. [**Memory Networks**](https://arxiv.org/abs/1410.3916), arXiv. The paper (ICLR 2015 version, arXiv 1410.3916).
 
-2. **Two Minute Papers (YouTube)** — The popular AI explainer channel covered Memory Networks as part of its coverage of neural memory architectures, highlighting the analogy to giving neural networks a "notebook" to store facts and the multi-hop reasoning capability.
+2. [**Towards AI-Complete Question Answering: A Set of Prerequisite Toy Tasks**](https://arxiv.org/abs/1502.05698), Weston et al. (2015). The bAbI tasks, a set of 20 story-based question types built to test models such as Memory Networks.
 
-3. **Hacker News (October 2014)** — The paper was discussed on Hacker News alongside the Neural Turing Machine paper (submitted to arXiv the same week), with extensive debate about the relative merits of compartmentalized explicit memory vs. distributed hidden-state memory, and whether the supervised memory labels requirement was a practical limitation.
+3. [**End-To-End Memory Networks**](https://arxiv.org/abs/1503.08895), Sukhbaatar et al. (2015). A soft-attention version trained without labelled supporting facts.
 
-4. **Reddit r/MachineLearning** — Discussed in the context of Facebook's growing AI research program. Practitioners noted the strong results on the simulated QA task (100% accuracy with k=2) and the clear architectural distinction from RNN/LSTM approaches. The need for supervised supporting-fact labels was identified as the main limitation to be addressed by follow-up work.
+4. [**Key-Value Memory Networks for Directly Reading Documents**](https://arxiv.org/abs/1606.03126), Miller et al. (2016). Memory networks with separate keys and values, for question answering from documents.
 
-5. **Distill / Blog Explainers** — Several technical blog posts explained the MemNN architecture, often as a companion to the End-to-End Memory Networks paper (Sukhbaatar et al., 2015), which removed the supervised memory label requirement. The multi-hop attention retrieval mechanism was highlighted as a conceptual precursor to multi-head attention in Transformers.
+## Q&A (answers from the paper)
 
-## Interview-Style Q&A
+**Q1: What are the four components?**
+I (input feature map) converts the input to an internal representation; G (generalization) updates the memories given the new input; O (output feature map) produces an output from the input and the memory; R (response) turns that output into the response, for example a word (Section 2).
 
-### Q1: What is the fundamental difference between a Memory Network and an RNN/LSTM?
-**A:** An RNN or LSTM compresses all past information into a single fixed-size hidden state vector — like trying to remember an entire story by holding it in your working memory. A Memory Network instead stores each fact as a separate entry in an external memory array, like writing each sentence on a separate index card. When asked a question, it flips through the cards (scoring each for relevance) and reads only the most relevant ones. This compartmentalization means memory capacity scales with the number of memory slots, not the hidden state size, and individual facts remain accessible without being blurred together.
+**Q2: Why not just use an RNN or LSTM?**
+Their memory "is typically too small, and is not compartmentalized enough to accurately remember facts from the past (knowledge is compressed into dense vectors)" (Section 1).
 
-### Q2: Why does the model need supervised labels for the supporting facts during training?
-**A:** The original MemNN is trained with a margin ranking loss that explicitly pushes the correct supporting memory above incorrect ones. To compute this loss, the training data must label which sentences are the "supporting facts" for each question. This is a significant practical limitation — it means you need annotated training data where humans (or a simulator) have identified which sentences are relevant to each answer. The follow-up End-to-End Memory Networks paper (Sukhbaatar et al., 2015) addressed this by making the memory selection differentiable (soft attention over all memories), removing the need for explicit labels.
+**Q3: How does the model find two supporting facts?**
+The first hop takes the memory with the highest score s_O(x, m_i) for the question x; the second takes the highest s_O([x, m_o1], m_i). R then ranks words given [x, m_o1, m_o2]. All scores have the form Φ_x(x)ᵀ Uᵀ U Φ_y(y) (Section 3.1, Eqs. 2–5).
 
-### Q3: What is multi-hop reasoning and why is it important?
-**A:** Multi-hop reasoning is the process of chaining multiple facts together to answer a question. For k=1, the model finds one relevant memory. For k=2, it first finds a memory relevant to the question, then finds a second memory relevant to both the question and the first memory. This is critical for questions like "Where is the milk now?" where you need to know that "Joe left the milk" (first hop) AND that "Joe travelled to the office" before leaving it (second hop). The paper shows k=1 achieves only 44% on the harder task while k=2 achieves 100% — demonstrating that single-hop retrieval is insufficient for questions requiring chained reasoning.
+**Q4: What supervision does training use?**
+The supporting sentences are labelled in the training data but not in the test data, and the model is trained with a margin ranking loss and SGD (Section 3.1, Eqs. 6–8).
 
-### Q4: How does the simulated world task work and what does it test?
-**A:** The paper creates a simulated world with 4 characters, 3 objects, and 5 rooms. Characters perform actions: moving between rooms, picking up objects, and dropping objects. Each action is transcribed into a sentence ("Joe went to the kitchen", "Joe picked up the milk"). Questions test whether the model can reason about the current state of the world — where an object is (requires understanding "picked up" and "left"), where a person is, and where someone was before their current location. The key challenge is that answering requires combining multiple non-adjacent sentences with temporal reasoning, which RNNs and LSTMs struggle with due to their compressed hidden state.
+**Q5: How does the model know which fact is most recent?**
+With write time (Section 3.4): the model compares pairs of memories with extra features that say which is older, and loops over the memories keeping the winner. In Table 3, at difficulty 5, adding time lifted k = 1 from 18.5% to 44.4% on actor+object questions, and k = 2 (+time) reached 99.9%.
 
-### Q5: What is the relationship between Memory Networks and Neural Turing Machines?
-**A:** Both papers were submitted to arXiv in October 2014 (MemNN on Oct 15, NTM on Oct 20) and both propose giving neural networks an explicit external memory. The key differences: NTMs use a differentiable addressing mechanism (content + location addressing with read/write heads) and are tested on algorithmic tasks (copying, sorting). MemNNs use a simpler embedding-based retrieval (score-and-argmax over memory slots) and are tested on language/reasoning tasks (QA). NTMs' memory was limited to 128 locations while MemNNs scaled to 14M sentences. Both influenced subsequent work, but MemNNs' retrieval-by-relevance pattern is more directly connected to modern attention mechanisms.
+**Q6: How did it do on large-scale question answering?**
+On the QA set of Fader et al. (2013) with 14M stored facts, MemNN reached F1 0.82 with bag-of-words features, against 0.54 and 0.73 for earlier methods (Table 1). Hashing the memory into clusters kept F1 at 0.80 while scoring 80 times fewer candidates (Table 2).
 
 ## Common Misconceptions
 
-1. **"Memory Networks are just RNNs with more memory."** — No. RNNs encode memory in hidden state vectors and learned weights. MemNNs have an explicit, compartmentalized memory array where each fact occupies its own slot. The architecture is fundamentally different — there is no recurrence in the basic MemNN; instead, it retrieves from a growing list of stored facts.
+1. **"Memory Networks learn which facts to use on their own."** This version needs the supporting facts labelled during training (Section 3.1). End-To-End Memory Networks removed that need.
 
-2. **"The model can train without knowing which facts are relevant."** — In the original paper, training requires supervised labels indicating which memory slots are the supporting facts for each question. This was a known limitation addressed by the End-to-End Memory Networks follow-up.
+2. **"More memory hops are always better."** In Table 3, two hops matter for actor+object questions, but without write-time features even the memory network fails at difficulty 5 (k = 1 without time: 18.5%).
 
-3. **"Memory Networks are obsolete because Transformers have attention."** — While Transformers do use attention, the explicit memory concept (storing facts in an addressable array and retrieving them at query time) remains influential. Key-value memory networks, retrieval-augmented generation (RAG), and the broader idea of external memory in neural models all trace lineage to this work.
-
-4. **"k=1 and k=2 give similar results."** — The paper shows a dramatic difference. On the harder task (actor+object, difficulty 5), k=1 with time features achieves 44.4% while k=2 with time features achieves 99.9%. Multi-hop reasoning is essential for questions requiring chained evidence.
+3. **"It reads whole documents."** Each memory slot holds one sentence or fact; the simulated-world stories are short texts produced by a simple grammar (Section 5.2).
 
 ## Real Citations
 
-1. Weston, J., Chopra, S., & Bordes, A. (2014). Memory Networks. arXiv:1410.3916.
-2. Sukhbaatar, S., Weston, J., & Fergus, R. (2015). End-to-End Memory Networks. arXiv:1503.08895. — Follow-up that removes supervised memory labels.
-3. Graves, A., Wayne, G., & Danihelka, I. (2014). Neural Turing Machines. arXiv:1410.5401. — Concurrent work on external memory for neural networks.
-4. Miller, A., Fisch, A., Dodge, J., Karimi, A., Bordes, A., Weston, J. (2016). Key-Value Memory Networks for Directly Reading Documents. arXiv:1606.03126. — Extension using key-value structured memory.
-5. Kumar, A., Irsoy, O., Su, J., Bradbury, J., English, R., Pierce, B., Ondruska, P., Gulrajani, I., Socher, R. (2016). Ask Me Anything: Dynamic Memory Networks for Natural Language Processing. arXiv:1506.07285. — Extends memory network ideas with episodic memory modules.
-6. Vaswani, A., et al. (2017). Attention Is All You Need. arXiv:1706.03762. — The retrieval-by-relevance pattern in MemNNs is a conceptual precursor to attention in Transformers.
+- Weston, J., Chopra, S., Bordes, A. (2015). "Memory Networks." *ICLR 2015*. arXiv:1410.3916.
+- Weston, J. et al. (2015). "Towards AI-Complete Question Answering: A Set of Prerequisite Toy Tasks." arXiv:1502.05698.
+- Sukhbaatar, S., Szlam, A., Weston, J., Fergus, R. (2015). "End-To-End Memory Networks." *NIPS 2015*. arXiv:1503.08895.
+- Miller, A. et al. (2016). "Key-Value Memory Networks for Directly Reading Documents." arXiv:1606.03126.
