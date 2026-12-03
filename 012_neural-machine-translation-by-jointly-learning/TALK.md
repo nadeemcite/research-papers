@@ -3,67 +3,50 @@ title: "Bahdanau Attention: Talk & Q&A"
 parent: "012 Bahdanau Attention"
 nav_order: 2
 ---
-# Talk / Press / Coverage — Neural Machine Translation by Jointly Learning to Align and Translate
+# Bahdanau Attention — Talks, Press, and Discussion
 
-## Verifiable press and blog coverage
+## Press & Blog Coverage
 
-- **Google Research blog, "A Neural Network for Machine Translation, at Production Scale" (27 Sep 2016).**  
-  Authors Quoc V. Le and Mike Schuster describe how Google Translate moved from phrase-based systems to neural machine translation. The architecture they describe—encoder, decoder, and attention—directly builds on Bahdanau et al.'s additive attention mechanism.  
-  URL: https://blog.research.google/2016/09/a-neural-network-for-machine.html
+1. [**A Neural Network for Machine Translation, at Production Scale**](https://research.google/blog/a-neural-network-for-machine-translation-at-production-scale/), Google Research blog (2016). How Google Translate moved to a neural system with attention between encoder and decoder.
 
-- **Distill.pub, "Attention and Augmented Recurrent Neural Networks" (2016).**  
-  An interactive visual explainer by Olah & Carter that uses the Bahdanau attention mechanism as a primary example, with animated diagrams of attention weights over input sequences. This is one of the most widely cited visual explanations of attention.  
-  URL: https://distill.pub/2016/augmented-rnns/
+2. [**Google's Neural Machine Translation System: Bridging the Gap between Human and Machine Translation**](https://arxiv.org/abs/1609.08144), arXiv (2016). The paper behind that system.
 
-- **PyTorch "NLP from Scratch: Translation with a Sequence to Sequence Network and Attention" tutorial.**  
-  The official PyTorch tutorial implements the Bahdanau attention mechanism for a character-level English-to-Spanish date translation toy task—the same pedagogical pattern used in this notebook.  
-  URL: https://pytorch.org/tutorials/intermediate/seq2seq_translation_tutorial.html
+3. [**Attention and Augmented Recurrent Neural Networks**](https://distill.pub/2016/augmented-rnns/), Distill (2016). An interactive explanation of attention in RNNs that cites this paper.
 
-- **Wikipedia entry for "Attention (machine learning)".**  
-  The article identifies Bahdanau et al. (2014/2015) as the origin of attention mechanisms in neural networks: "The attention mechanism was introduced to improve machine translation... Bahdanau et al. proposed an additive attention mechanism."  
-  URL: https://en.wikipedia.org/wiki/Attention_(machine_learning)
+4. [**NLP From Scratch: Translation with a Sequence to Sequence Network and Attention**](https://pytorch.org/tutorials/intermediate/seq2seq_translation_tutorial.html), PyTorch tutorials. A French→English tutorial that implements Bahdanau (additive) attention.
 
-- **Google AI blog, "Transformer: A Novel Neural Network Architecture for Language Understanding" (31 Aug 2017).**  
-  Jakob Uszkoreit's announcement of the Transformer explicitly frames it as building on attention mechanisms: "The Transformer... relies entirely on self-attention... dispensing with recurrence entirely." The Transformer's attention is a direct descendant of Bahdanau's additive attention.  
-  URL: https://blog.research.google/2017/08/transformer-novel-neural-network.html
+5. [**Neural Machine Translation by Jointly Learning to Align and Translate**](https://arxiv.org/abs/1409.0473), arXiv:1409.0473. The paper itself (ICLR 2015).
 
-- **Semantic Scholar bibliographic record.**  
-  Shows 30,033 citations and 2,617 influential citations as of 2026, venue ICLR 2015.  
-  URL: https://www.semanticscholar.org/paper/Neural-Machine-Translation-by-Jointly-Learning-to-Bahdanau-Cho/fa72afa9b2cbc8f0d7b05d52548906610ffbb9c5
+## Q&A (answers from the paper)
 
-## Interview-style Q&A
+**Q1: What was wrong with the basic encoder–decoder?**
+"A neural network needs to be able to compress all the necessary information of a source sentence into a fixed-length vector. This may make it difficult for the neural network to cope with long sentences" (Section 1).
 
-**Q: What was the main limitation the paper tackled?**  
-A: The basic encoder–decoder (Sutskever et al., 2014; Cho et al., 2014) compressed an entire source sentence into a single fixed-length vector. For long sentences, this bottleneck caused information loss and performance to drop sharply. The paper replaced the fixed vector with per-word context vectors computed via attention.
+**Q2: How is the context vector computed?**
+c_i = Σ_j α_ij h_j, where α_ij is a softmax over e_ij = a(s_{i−1}, h_j), an alignment model that "scores how well the inputs around position j and the output at position i match" (Section 3.1, Eqs. 5–6). The paper uses a(s_{i−1}, h_j) = v_aᵀ tanh(W_a s_{i−1} + U_a h_j) (Appendix A.1.2).
 
-**Q: Why a bidirectional RNN for the encoder?**  
-A: A unidirectional RNN annotation at position j only sees words 1…j. For translation, the meaning of word j often depends on words *after* it (e.g., "the bank" — financial institution or river bank?). The bidirectional RNN concatenates forward and backward hidden states so each annotation h_j captures the full sentence with focus on position j.
+**Q3: Why is the alignment not a latent variable as in traditional MT?**
+"The alignment model directly computes a soft alignment, which allows the gradient of the cost function to be backpropagated through", so the alignment and translation models are trained jointly (Section 3.1).
 
-**Q: What makes the attention "soft"?**  
-A: Hard alignment would pick exactly one source word per target word (a discrete choice). Soft attention computes a probability distribution over all source positions and takes a weighted average, so the gradient flows through all positions. This differentiability lets the alignment model be trained jointly with the translation model via backpropagation.
+**Q4: Why a bidirectional encoder?**
+So that "the annotation of each word" summarises "not only the preceding words, but also the following words" (Section 3.2).
 
-**Q: How does this differ from the Transformer's attention?**  
-A: Bahdanau attention is between an encoder and a decoder (cross-attention), using additive scoring (a small feedforward net). The Transformer (Vaswani et al., 2017) adds self-attention (within a single sequence) and uses scaled dot-product scoring. The core idea—weighted aggregation of representations—is the same; the Transformer scaled it up and removed recurrence.
+**Q5: How much better was it?**
+On WMT'14 English→French test sentences, RNNsearch-50 scored 26.75 BLEU against 17.82 for RNNencdec-50. RNNsearch-50⋆, trained until the development score stopped improving, scored 28.45. On sentences without unknown words it scored 36.15 against 35.63 for Moses (Section 5.1, Table 1).
 
-**Q: Did the model beat traditional phrase-based translation?**  
-A: Not quite—Moses scored 33.30 BLEU vs. RNNsearch-50's 26.75 on the full test set. But on sentences without unknown words, the gap narrowed to 35.63 vs. 36.15 (RNNsearch-50* trained longer actually exceeded Moses). The bigger story was that attention eliminated the long-sentence degradation that plagued the basic encoder–decoder.
+**Q6: What happens on long sentences?**
+RNNencdec's score "dramatically drops as the length of the sentences increases", while RNNsearch-50 "shows no performance deterioration even with sentences of length 50 or more" (Section 5.1, Figure 2).
 
-## Common misconceptions
+## Common Misconceptions
 
-- **"Bahdanau attention is the same as self-attention."** No—Bahdanau attention is cross-attention between encoder and decoder. Self-attention (within one sequence) was introduced later by the Transformer. Both use the attention paradigm but serve different purposes.
-- **"The paper introduced attention."** The concept of attention in neural networks existed earlier (e.g., Graves 2013 for handwriting synthesis used a similar idea). Bahdanau et al. introduced *additive attention for machine translation* and made it the central architectural innovation.
-- **"The fixed-length vector was useless."** The basic encoder–decoder still worked well for short sentences. The contribution was showing that replacing it with attention specifically solved the long-sentence problem, not that the original approach was wrong.
-- **"Additive attention is obsolete."** While dot-product attention is more common in Transformers, additive attention is still used in many architectures and was shown to outperform dot-product in certain settings (Bahdanau et al. noted that their additive version outperformed the multiplicative variant in preliminary experiments).
+1. **"It beat phrase-based translation."**
+   *Correction:* on all test sentences Moses scored 33.30 BLEU and the best RNNsearch 28.45. Only on sentences without unknown words was RNNsearch-50⋆ higher, 36.15 against 35.63 (Table 1).
 
-## Real citations
+2. **"Attention needs hard alignments."**
+   *Correction:* the paper computes soft alignments. In Section 5.2.1, translating "the man" as "l' homme" needs the word after "the" to choose between le, la, les and l'; the soft alignment lets the model look at both "the" and "man".
 
-- Bahdanau, D., Cho, K., & Bengio, Y. (2015). Neural machine translation by jointly learning to align and translate. *International Conference on Learning Representations (ICLR)*. arXiv:1409.0473.
-- Sutskever, I., Vinyals, O., & Le, Q. V. (2014). Sequence to sequence learning with neural networks. *Advances in Neural Information Processing Systems*, 27. arXiv:1409.3215.
-- Cho, K., van Merriënboer, B., Gulcehre, C., Bahdanau, D., Bougares, F., Schwenk, H., & Bengio, Y. (2014). Learning phrase representations using RNN encoder-decoder for statistical machine translation. arXiv:1406.1078.
-- Vaswani, A., et al. (2017). Attention is all you need. *Advances in Neural Information Processing Systems*, 30. arXiv:1706.03762.
-- Luong, M.-T., Pham, H., & Manning, C. D. (2015). Effective approaches to attention-based neural machine translation. *EMNLP*. arXiv:1508.04025.
-- Graves, A. (2013). Generating sequences with recurrent neural networks. arXiv:1308.0850.
+3. **"The attention scores use the current decoder state."**
+   *Correction:* e_ij uses s_{i−1}, the state just before emitting y_i (Section 3.1).
 
-## Note on invented content
-
-No interview quotes or press headlines were fabricated. All coverage references above are real, verifiable URLs. The Q&A answers are derived from the paper and the cited sources, not attributed to named individuals.
+4. **"The notebook reproduces the paper's translation results."**
+   *Correction:* the notebook trains on synthetic date normalisation, not translation. It reaches 100.0% exact match on dates from the training years but fails on years outside 1900–2009, and its inputs are at most 17 characters, so it does not test the long-sentence claim.

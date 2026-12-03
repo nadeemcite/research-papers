@@ -5,120 +5,77 @@ nav_order: 1
 ---
 # Code Architecture — Neural Machine Translation by Jointly Learning to Align and Translate
 
-This notebook builds a minimal but faithful Bahdanau attention seq2seq model from scratch in PyTorch, trains it on a toy date-translation task, and visualizes the attention alignment heatmap between source and target tokens.
+## Overview
 
-## Section 1 — Data: a toy translation task
+The notebook implements Bahdanau (additive) attention in PyTorch: a bidirectional-GRU encoder, an additive alignment model and a GRU decoder. It trains the model on a synthetic character-level date-normalisation task ("March 5 2020" → "05/03/2020"), measures exact-match accuracy, plots attention heatmaps, counts how often attention lands on the matching input field, and splits accuracy by input length. It runs on a GPU in a few minutes.
 
-**What it does:** Generates synthetic date strings in two formats, e.g. `"March 5 2020"` → `"05/03/2020"` (European format). This is a genuine sequence-to-sequence task: the input and output lengths differ, tokens must be reordered, and the model must learn which input positions matter for each output token—exactly what attention solves.
+## Section-by-Section Breakdown
 
-**Why this task:** The paper trained on WMT'14 English→French (348M words, 30k vocab each). A date task lets us demonstrate the same attention mechanics with a tiny vocabulary and no external dataset download, so the notebook is self-contained and Kaggle-runnable.
+### Setup & Imports (cell 2)
+- Imports `torch`, `numpy` and `matplotlib`; saves figures as JPEG at dpi 80; registers the `atexit` hook that saves the executed notebook on Kaggle.
+- Seeds Python, NumPy and PyTorch with `SEED = 42` and turns on deterministic algorithms.
 
-**Key variables:**
-- `src_seq`: human-readable date string as a list of characters.
-- `tgt_seq`: European-format date string as a list of characters, terminated by `<EOS>`.
+### 1. Toy data (cell 4)
+- `generate_date_pairs(20000)`: random dates from 1900-01-01 plus 0–40,000 days (up to 2009), as pairs like `('December 24 1919', '24/12/1919')`.
 
-## Section 2 — Vocabulary and tokenization
+### 2. Vocabulary (cell 6)
+- Character vocabularies with `<PAD>`, `<SOS>`, `<EOS>`: 40 source symbols and 14 target symbols. `encode` and `decode` helpers.
 
-**What it does:** Builds character-level vocabularies for source and target.
+### 3. Dataset and DataLoader (cell 8)
+- `DateDataset` encodes each pair and wraps the target in `<SOS>` … `<EOS>`; `collate` pads to the longest sequence in the batch.
+- First 18,000 pairs for training (batch 128, shuffled with a seeded generator), last 2,000 for validation.
 
-**Key mappings:**
-- `char2idx`: maps every character to an integer index.
-- `idx2char`: reverse mapping for decoding predictions.
-- Special tokens: `<PAD>`, `<SOS>`, `<EOS>`.
+### 4. Encoder (cell 10)
+- `BiGRUEncoder`: embedding (64) → bidirectional GRU (256 per direction). Annotations `[B, T, 512]`.
 
-## Section 3 — Bidirectional GRU Encoder
+### 5. Attention (cell 12)
+- `BahdanauAttention`: `scores = v(tanh(W_h h_j + W_s s_{i−1}))`, padding positions set to −1e10, softmax over source positions, context = weighted sum of annotations `[B, 512]`.
 
-**What it does:** A bidirectional GRU reads the source sequence and produces annotations that capture both left and right context for each position.
+### 6. Decoder (cell 14)
+- `AttentionDecoder.forward_step`: attention from the previous hidden state, GRU input = [embedding of previous token; context], output layer on [new hidden state; context]. Dropout 0.1 on the embedding.
 
-**Class:** `BiGRUEncoder`
-- Input shape: `(batch_size, src_len)` after embedding becomes `(batch_size, src_len, emb_dim)`.
-- BiGRU output: `outputs` of shape `(batch_size, src_len, hidden_dim * 2)` — forward and backward hidden states concatenated per position.
-- This matches the paper's bidirectional RNN encoder where `h_j = [h→_j ; h←_j]`.
+### 7. Seq2Seq model (cell 16)
+- `BahdanauSeq2Seq`: the decoder starts from the mean of the encoder's final forward and backward states. `forward` uses teacher forcing with probability 0.5 per step.
+- `translate`: greedy decoding up to 20 steps; returns the tokens (without `<EOS>`) and the attention matrix. 1,346,190 parameters.
 
-## Section 4 — Bahdanau Attention
+### 8. Training (cell 18)
+- Adam (learning rate 10⁻³, weight decay 10⁻⁵), cross-entropy ignoring padding, gradient-norm clipping at 1, 15 epochs. Prints the loss and one validation translation at epochs 1, 3, 6, 9, 12 and 15.
 
-**What it does:** Computes additive attention scores between the decoder's previous hidden state and all encoder annotations.
+### 9. Loss curve (cell 20)
 
-**Class:** `BahdanauAttention`
-- Alignment model: `e_ij = v^T tanh(W_s s_{i-1} + W_h h_j)` implemented as:
-  - Linear projection of decoder hidden state: `W_s @ s_{i-1}`
-  - Linear projection of encoder outputs: `W_h @ h_j`
-  - Add, tanh, project through `v`
-- Attention weights: `α_ij = softmax(e_ij)` over source positions.
-- Context vector: `c_i = Σ_j α_ij h_j` — weighted sum of encoder annotations.
-- Returns context vector and attention weights (for visualization).
+### 10. Exact-match accuracy (cell 22)
+- `evaluate_accuracy` translates every validation date and counts exact matches (all 2,000).
 
-## Section 5 — Attention Decoder
+### 11. Attention heatmaps (cell 24)
+- Heatmaps for 'March 5 2020', 'December 25 1995', 'July 4 1776' and 'October 31 2050', and their predicted outputs. Three of these years are outside the 1900–2009 training range.
 
-**What it does:** A GRU decoder that generates the target sequence one token at a time, conditioned on the previous token, its own hidden state, and the attention-derived context vector.
+### 12. Alignment check (cell 26)
+- For every validation date and every output digit, takes the source position with the largest attention weight and checks whether it lies in the matching input field (day, month name or year), and for year digits whether it is the exact matching digit.
 
-**Class:** `AttentionDecoder`
-- At each step: compute attention → context vector → GRU cell (input = embedded previous token + context) → output projection to vocabulary logits.
-- At training time: teacher forcing with the ground-truth previous token.
-- At inference time: autoregressive generation from `<SOS>` until `<EOS>`.
+### 13. Accuracy by input length (cell 28)
+- Prints the range of input lengths (10–17 characters) and the accuracy for inputs of at most 13 characters and longer ones.
 
-## Section 6 — Full model wrapper
+### 14. Summary (cell 29)
+- What the saved run shows: 100.0% exact match on the 2,000 validation dates; attention on the matching field for 100.0% of year digits, 85.1% of day digits and 84.6% of month digits; wrong outputs for the three out-of-range years; the long-sentence claim is not tested.
 
-**Class:** `BahdanauSeq2Seq`
-- Ties encoder, attention, and decoder.
-- `forward(src, tgt, teacher_forcing_ratio)`: encodes source, then decodes target step by step, returning logits and attention weights.
-- `translate(src, max_len)`: greedy inference, returns predicted tokens and attention matrix.
-
-**Deliberate simplification vs. full paper:** The paper used 1000-unit GRUs, a bidirectional encoder with 1000 units each direction, maxout output layers, Adadelta optimizer, beam search, and 30k word vocabularies. We use smaller GRUs (256 hidden), character-level vocabularies, Adam optimizer, and greedy decoding. The architecture shape (bidirectional encoder → additive attention → conditional decoder) is identical; only the scale is reduced for fast Kaggle training.
-
-## Section 7 — Training loop
-
-**What it does:** Standard supervised training with Adam and cross-entropy loss.
-- Shuffle paired examples each epoch.
-- Pad sequences within a batch.
-- Compute loss and backpropagate through encoder, attention, and decoder jointly.
-- Track training loss and sample translations every few epochs.
-
-**Key functions:**
-- `train_step(model, batch, optimizer, criterion)`
-- `evaluate(model, val_loader)`
-
-## Section 8 — Attention visualization
-
-**What it does:** Plots the attention alignment heatmap for sample translations.
-
-### 8a — Attention heatmap
-For a held-out source→target pair, we extract the attention weight matrix `α_ij` (shape: `tgt_len × src_len`) and plot it as a heatmap. Each row shows which source positions the decoder focused on when generating that target token. This directly reproduces Figure 3 from the paper.
-
-### 8b — Comparison: with vs. without attention
-We briefly compare the attention model's output against a plain encoder–decoder (from the seq2seq notebook) on long inputs, showing that attention maintains accuracy where the fixed-vector model degrades.
-
-## Data flow summary
+## Data Flow & Shapes
 
 ```
-raw date string
-      ↓
-character tokenization
-      ↓
-BiGRU encoder  →  annotations h_1...h_Tx  (each: forward + backward context)
-      ↓
-for each target step i:
-    decoder state s_{i-1}
-         ↓
-    Bahdanau attention: score s_{i-1} vs. each h_j  →  α_ij  →  context c_i
-         ↓
-    GRU decoder: s_i = GRU(s_{i-1}, [y_{i-1}, c_i])
-         ↓
-    logits → softmax → y_i
-      ↓
-generated date string + attention heatmap
+Source chars [B, T_src]
+  -> Embedding (64) -> BiGRU (256 x 2)      -> annotations [B, T_src, 512]
+Decoder step i:
+  s_{i-1} [B, 256], annotations             -> attention weights [B, T_src], context [B, 512]
+  [embed(y_{i-1}); context] -> GRU          -> s_i [B, 256]
+  Linear([s_i; context])                    -> logits over 14 target symbols
 ```
 
-## Simplifications explicitly retained
+## Differences from the Paper
 
-| Paper | Notebook |
-|---|---|
-| WMT'14 English→French (348M words) | Synthetic date normalization (20k pairs) |
-| Word-level 30k/30k vocab | Character-level ~20 token vocab |
-| 1000-unit BiGRU encoder, 1000-unit decoder | 256-unit BiGRU encoder, 256-unit decoder |
-| Maxout output layer | Linear output projection |
-| Adadelta optimizer | Adam optimizer |
-| Beam search (B=12) | Greedy decoding |
-| 5 days training | ~5 minutes on Kaggle GPU |
-
-These reductions keep the code focused on the paper's architectural contribution (additive attention + bidirectional encoder) without requiring large downloads or long training.
+| | Paper | Notebook |
+|---|---|---|
+| Task | WMT'14 English→French, words | Synthetic date normalisation, characters |
+| Encoder / decoder | 1000 gated units per direction / 1000 | GRU, 256 per direction / 256 |
+| Output layer | Single maxout hidden layer | Linear |
+| Initial decoder state | tanh(W_s h←_1) | Mean of final forward and backward states |
+| Training | SGD with Adadelta, minibatch 80, about 5 days | Adam, batch 128, 15 epochs |
+| Decoding | Beam search | Greedy |
