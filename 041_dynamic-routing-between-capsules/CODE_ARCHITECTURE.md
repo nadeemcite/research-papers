@@ -5,105 +5,76 @@ nav_order: 1
 ---
 # Code Architecture — Dynamic Routing Between Capsules (CapsNet)
 
-## Notebook Structure
+## Overview
 
-The notebook is organized into the following sections, each corresponding to a key component of the Capsule Network architecture as described in the paper.
+The notebook builds a scaled-down CapsNet in PyTorch (squashing, PrimaryCaps, DigitCaps with routing-by-agreement, margin loss and a reconstruction decoder), trains it for 5 epochs on 20,000 MNIST images on a CPU, and shows reconstructions and capsule-dimension perturbations.
 
-### Section 1: Setup & Imports
-- Install/import `torch`, `torchvision`, `matplotlib`, `numpy`.
-- Set random seed for reproducibility.
-- Configure device (CPU-friendly: all operations are small-scale and complete in <15 min on CPU).
+## Section-by-Section Breakdown
 
-### Section 2: Data Loading & Preprocessing
-- Load MNIST via `torchvision.datasets.MNIST`.
-- Apply minimal transforms: `ToTensor()` only (paper uses simple shifts for augmentation; we keep it minimal for CPU).
-- Create `DataLoader` with batch_size=128, shuffle=True for train; batch_size=256 for test.
-- Visualize a few sample digits.
+### 1. Setup & Imports (cell 2)
+- Imports `torch`, `torchvision`, `matplotlib` and `numpy`; saves figures as JPEG at dpi 80; registers the `atexit` hook that saves the executed notebook on Kaggle.
+- Seeds Python, NumPy and PyTorch with `SEED = 42` and turns on deterministic algorithms. Runs on CPU.
 
-### Section 3: Squashing Function
-- **Function:** `squash(s, dim=-1)`
-- Implements Eq. 1: `v_j = (||s_j||² / (1 + ||s_j||²)) * (s_j / ||s_j||)`
-- Preserves vector orientation, scales magnitude to [0, 1).
-- Key: uses safe normalization to avoid division by zero (epsilon).
+### 2. Data Loading (cell 4)
+- MNIST via `torchvision.datasets.MNIST` with `transforms.ToTensor()` only, so pixels stay in [0, 1] (the decoder's sigmoid outputs reconstruct them). The download output is suppressed.
+- `Subset`s: the first 20,000 training images and the first 5,000 test images. Train loader: batch size 64, shuffled with a seeded generator. Test loader: batch size 128.
+- Shows 5 training digits.
 
-### Section 4: PrimaryCaps Layer
-- **Class:** `PrimaryCapsule(nn.Module)`
-- Wraps a standard `nn.Conv2d` with 256→256 channels, kernel=9, stride=2, producing 8D capsule outputs.
-- Input: Conv1 output [B, 256, 20, 20] → Output: [B, 32, 6, 6, 8] (32 types × 6×6 spatial × 8D vector).
-- Reshaping: the 256 output channels are grouped into 32 groups of 8 (each group = one 8D capsule).
-- No routing between Conv1 and PrimaryCaps (Conv1 output is 1D scalar, nothing to agree on).
+### 3. Squashing Function (cell 6)
+- `squash(s)`: v = (‖s‖² / (1 + ‖s‖²)) · s / ‖s‖ (Eq. 1), with a small epsilon inside the square root.
 
-### Section 5: DigitCaps Layer with Dynamic Routing
-- **Class:** `DigitCapsule(nn.Module)`
-- Input: PrimaryCaps output flattened to [B, 1152, 8D] (32 × 6 × 6 = 1152 primary capsules).
-- Output: [B, 10, 16D] (10 digit classes, 16D each).
-- **Weight matrices:** `W_ij` of shape [10, 1152, 8, 16] — transforms each primary capsule's 8D vector into a 16D prediction for each digit capsule.
-- **Routing algorithm (Procedure 1):**
-  1. Initialize logits `b_ij = 0` for all i (1152 primary capsules) × j (10 digit capsules).
-  2. For r iterations (default 3):
-     - `c_ij = softmax(b_ij, dim=j)` — coupling coefficients sum to 1 per primary capsule.
-     - `s_j = Σ_i c_ij * û_j|i` — weighted sum of predictions.
-     - `v_j = squash(s_j)` — apply squashing non-linearity.
-     - `b_ij += û_j|i · v_j` — update logits by agreement (scalar product).
-- This is the heart of the paper — iterative, input-dependent routing replaces max-pooling.
+### 4. PrimaryCaps Layer (cell 8)
+- `PrimaryCapsule`: a 9×9, stride-2 convolution from 64 channels to 8 × 4 channels, reshaped into 8 types × 6×6 positions = 288 capsules of 4D, then squashed. Output `[B, 288, 4]`.
 
-### Section 6: Margin Loss
-- **Class:** `MarginLoss(nn.Module)`
-- For each digit class k: `L_k = T_k * max(0, m+ - ||v_k||)² + λ(1-T_k) * max(0, ||v_k|| - m-)²`
-- Parameters: m+ = 0.9, m- = 0.1, λ = 0.5.
-- Total loss = sum over all 10 classes.
-- Handles multiple overlapping digits (each class independent).
+### 5. DigitCaps Layer with Dynamic Routing (cell 10)
+- `DigitCapsule`: weight `W` of shape `[1, 10, 288, 8, 4]` (initialised with standard deviation 0.01) maps each 4D primary capsule to an 8D prediction for each of the 10 digit capsules: `u_hat` `[B, 10, 288, 8]`.
+- Routing (Procedure 1), 2 iterations: logits `b` start at zero; `c = softmax(b)` over the 10 digit capsules; `s = Σ c · u_hat`; `v = squash(s)`; `b += u_hat · v`. Output `[B, 10, 8]`.
 
-### Section 7: Decoder (Reconstruction Regularizer)
-- **Class:** `Decoder(nn.Module)`
-- Input: masked DigitCaps output [B, 1, 16D] (only the correct class capsule, zeroed otherwise).
-- Architecture: FC(16→512) → ReLU → FC(512→1024) → ReLU → FC(1024→784) → Sigmoid.
-- Output reshaped to [B, 1, 28, 28].
-- Reconstruction loss: Euclidean distance (MSE) between input image and reconstruction.
-- Total loss = margin_loss + 0.0005 * reconstruction_loss (paper uses 0.0005 weight).
+### 6. Margin Loss (cell 12)
+- `MarginLoss`: m⁺ = 0.9, m⁻ = 0.1, λ = 0.5 (Eq. 4), summed over the 10 classes and averaged over the batch.
 
-### Section 8: Full CapsNet Model
-- **Class:** `CapsNet(nn.Module)`
-- Combines: Conv1 → PrimaryCaps → DigitCaps → Decoder.
-- Conv1: `nn.Conv2d(1, 256, kernel_size=9, stride=1)` + ReLU.
-- Forward pass returns: (digit_caps_output, reconstruction).
-- Masking during training: keep only the correct (or predicted) class capsule output for reconstruction.
+### 7. Decoder (cell 14)
+- `Decoder`: FC 8→256 → ReLU → FC 256→512 → ReLU → FC 512→784 → sigmoid, reshaped to `[B, 1, 28, 28]`.
+- Its input is the 8D vector of one digit capsule (the true class in training, the predicted class otherwise), so it does not see which class was selected.
 
-### Section 9: Training Loop
-- Optimizer: Adam, lr=1e-3, weight_decay=0 (paper uses Adam with default params + exponentially decaying lr; we use fixed lr for simplicity).
-- Epochs: 10 (reduced from paper's larger setup for CPU friendliness; paper achieves 0.25% with 10K steps).
-- For each batch: forward → margin loss + reconstruction loss → backward → step.
-- Print training loss and accuracy every N batches.
-- Track test accuracy after each epoch.
+### 8. Full CapsNet Model (cells 16–18)
+- `CapsNet`: Conv1 (1→64 channels, 9×9, stride 1, ReLU) → PrimaryCaps → DigitCaps → decoder. `predict` returns the class with the longest digit capsule.
+- 799,408 parameters.
 
-### Section 10: Evaluation & Visualization
-- Final test accuracy report.
-- **Pose visualization:** Perturb each of the 16 dimensions of a DigitCaps output by intervals of 0.05 in [-0.25, 0.25], feed through decoder, and display the reconstruction grid. This shows what each dimension encodes (thickness, scale, skew, etc.) — replicating Figure 4 in the paper.
-- **Reconstruction grid:** Show side-by-side input, prediction, and reconstruction for sample test images — replicating Figure 3.
+### 9. Training Loop (cell 20)
+- Adam, learning rate 10⁻³, 5 epochs.
+- Loss = margin loss + 0.0005 × reconstruction loss, where the reconstruction loss is the sum of squared differences over the 784 pixels of each image, averaged over the batch (Section 4.1).
+- Test accuracy on the 5,000 test images after each epoch; prints the final accuracy and test error.
+
+### 10. Evaluation & Visualisation (cells 22–26)
+- **10.1:** training loss and test accuracy per epoch.
+- **10.2:** 10 test images with predictions and reconstructions (decoder given the predicted class), and the mean sum of squared reconstruction error per test image.
+- **10.3:** for the first correctly classified test image (a 7), each of its 8 capsule dimensions is changed by 11 values from −0.25 to +0.25 and decoded (as in Figure 4).
+
+### 11. Summary (cell 27)
+- What the saved run shows: 98.12% test accuracy (1.88% error) after 5 epochs, still rising; not comparable with the paper's 0.25%; blurry but recognisable reconstructions (mean squared error 33.13 per image); dimensions 2 and 3 of the digit-7 capsule visibly change stroke thickness and size.
 
 ## Data Flow & Shapes
 
 ```
-Input Image: [B, 1, 28, 28]
-    ↓ Conv1 (256×9×9, stride=1, ReLU)
-Conv1 Output: [B, 256, 20, 20]
-    ↓ PrimaryCaps (Conv2d 256→256, k=9, s=2, reshape to 8D capsules)
-PrimaryCaps: [B, 32, 6, 6, 8] → reshape [B, 1152, 8]
-    ↓ W_ij transform [B, 1152, 8] → [B, 10, 1152, 16]
-    ↓ Dynamic Routing (3 iterations)
-DigitCaps: [B, 10, 16]
-    ↓ Mask (keep correct class)
-Masked: [B, 1, 16]
-    ↓ Decoder (FC 16→512→1024→784)
-Reconstruction: [B, 1, 28, 28]
-    ↓ Loss = MarginLoss(||v_k||) + 0.0005 * MSE(recon, input)
+Input image:   [B, 1, 28, 28]
+  Conv1 (64 × 9×9, stride 1, ReLU)        -> [B, 64, 20, 20]
+  PrimaryCaps (9×9, stride 2, 8 types 4D) -> [B, 288, 4]
+  W_ij predictions                        -> [B, 10, 288, 8]
+  Routing (2 iterations)                  -> DigitCaps [B, 10, 8]
+  Select one class capsule                -> [B, 8]
+  Decoder (8 -> 256 -> 512 -> 784)        -> [B, 1, 28, 28]
+Loss = margin loss + 0.0005 × sum of squared reconstruction error
 ```
 
-## Deliberate Simplifications vs Full Paper
+## Differences from the Paper
 
-1. **Epochs/Steps:** 10 epochs (~4.7K steps at batch_size=128) vs the paper's larger training. Sufficient to reach ~99% accuracy on MNIST.
-2. **Learning rate:** Fixed lr=1e-3 instead of the paper's exponentially decaying lr. Simpler, still converges.
-3. **Data augmentation:** Only standard MNIST normalization. Paper uses ±2 pixel shifts; omitted for CPU speed.
-4. **No MultiMNIST/overlapping digits experiment:** The overlapping-digit segmentation experiment requires the MultiMNIST dataset generation, which is omitted to keep the notebook focused and CPU-friendly. The core capsule + routing mechanism is fully implemented.
-5. **affNIST robustness test:** Omitted (requires the affNIST dataset).
-6. **Batch size:** 128 (paper doesn't specify; common choice in implementations).
+| | Paper | Notebook |
+|---|---|---|
+| Conv1 channels | 256 | 64 |
+| Primary capsules | 32 types of 8D on 6×6 | 8 types of 4D on 6×6 |
+| Digit capsules | 16D | 8D |
+| Routing iterations | 3 | 2 |
+| Decoder input | all 10 capsules, all but one masked | the selected capsule's 8D vector only |
+| Data | 60,000 images shifted by up to 2 pixels | 20,000 images, no shifts |
+| Optimiser | Adam with exponentially decaying learning rate | Adam, fixed 10⁻³, 5 epochs |
