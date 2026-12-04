@@ -8,7 +8,7 @@ permalink: "/055_asynchronous-methods-for-deep-rl/"
 [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/asynchronous-methods-for-deep-rl)
 
 - **Paper:** [Asynchronous Methods for Deep Reinforcement Learning](https://arxiv.org/abs/1602.01783)
-- **Authors:** Volodymyr Mnih, Adrià Puigdomènech Badia, Mehdi Mirza, Alex Graves, Tim Harley, Timothy P. Lillicrap, David Silver, Koray Kavukcuoglu
+- **Authors:** Volodymyr Mnih, Adrià Puigdomènech Badia, Mehdi Mirza, Alex Graves, Timothy P. Lillicrap, Tim Harley, David Silver, Koray Kavukcuoglu
 - **Lab, year:** Google DeepMind and MILA (University of Montreal), 2016 (ICML 2016)
 - **Video:** YouTube Short coming on 5 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
