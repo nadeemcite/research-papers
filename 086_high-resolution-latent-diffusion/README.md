@@ -10,7 +10,7 @@ permalink: "/086_high-resolution-latent-diffusion/"
 - **Paper:** [High-Resolution Image Synthesis with Latent Diffusion Models](https://arxiv.org/abs/2112.10752)
 - **Authors:** Robin Rombach, Andreas Blattmann, Dominik Lorenz, Patrick Esser, Björn Ommer
 - **Lab, year:** LMU Munich, Heidelberg University & Runway ML (the paper's affiliations), 2021
-- **Video:** YouTube Short coming on 4 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/pxrWmvl_TsI) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
