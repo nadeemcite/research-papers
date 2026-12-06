@@ -10,7 +10,7 @@ permalink: "/028_improved-training-wasserstein-gans-gp/"
 - **Paper:** [Improved Training of Wasserstein GANs](https://arxiv.org/abs/1704.00028)
 - **Authors:** Ishaan Gulrajani, Faruk Ahmed, Martin Arjovsky, Vincent Dumoulin, Aaron Courville
 - **Lab, year:** MILA (University of Montreal) and NYU's Courant Institute, 2017 (NIPS 2017, now NeurIPS)
-- **Video:** YouTube Short coming on 6 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/BHus5Hlt2UI) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
