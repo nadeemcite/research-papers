@@ -54,7 +54,7 @@ DDPG gives the car a driver (the actor) who simply turns the wheel by some amoun
 - **The earlier saved run failed:** it stored `terminated or truncated` as the terminal flag, so every time-limit cut told the critic the future reward was 0, and it did not learn. The fixed version learned.
 - **Training:** the 10-episode average reward rose from -1454.51 (episodes 1 to 10) to -141.51 (episodes 111 to 120); the best 10-episode average was -139.58 (episodes 94 to 103).
 - **Evaluation without noise:** -176.60 ± 95.86 over 10 fixed start states, against -1344.44 ± 301.62 for a random policy on the same starts.
-- **Losses:** the mean critic loss rose from 0.6108 (first 1,000 steps) to 4.0951 (last 1,000) and the mean actor loss (−Q) from 20.28 to 85.28 as the values being learned changed.
+- **Losses:** the mean critic loss rose from 0.6108 (first 1,000 steps) to 4.0951 (last 1,000) and the mean actor loss (−Q) from 20.28 to 85.28. The critic's value estimates grew in size (Q more negative) as it learned how large the discounted future cost really is; the larger loss does not mean the policy got worse.
 
 ## Influence
 
