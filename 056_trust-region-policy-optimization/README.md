@@ -10,7 +10,7 @@ permalink: "/056_trust-region-policy-optimization/"
 - **Paper:** [Trust Region Policy Optimization](https://arxiv.org/abs/1502.05477)
 - **Authors:** John Schulman, Sergey Levine, Philipp Moritz, Michael I. Jordan, Pieter Abbeel
 - **Lab, year:** University of California, Berkeley, 2015 (ICML 2015)
-- **Video:** YouTube Short coming on 7 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/855Wlh4NT0k) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
