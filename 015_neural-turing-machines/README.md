@@ -4,13 +4,13 @@ nav_order: 16
 permalink: "/015_neural-turing-machines/"
 ---
 # Neural Turing Machines
+![Neural Turing Mach banner](../assets/banners/015.jpg)
 [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/neural-turing-machines)
 
-
-**Paper:** Graves, A., Wayne, G., & Danihelka, I. (2014). Neural Turing Machines. arXiv:1410.5401 [cs.NE].  
-**Link:** https://arxiv.org/abs/1410.5401  
-**Authors:** Alex Graves, Greg Wayne, Ivo Danihelka (Google DeepMind, London)  
-**Published:** 20 October 2014 (v1); 10 December 2014 (v2)
+- **Paper:** [Neural Turing Machines](https://arxiv.org/abs/1410.5401)
+- **Authors:** Alex Graves, Greg Wayne, Ivo Danihelka
+- **Lab, year:** Google DeepMind, 2014
+- **Video:** YouTube Short coming on 21 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 

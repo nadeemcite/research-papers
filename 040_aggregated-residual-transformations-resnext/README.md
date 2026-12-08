@@ -4,13 +4,13 @@ nav_order: 41
 permalink: "/040_aggregated-residual-transformations-resnext/"
 ---
 # Aggregated Residual Transformations for Deep Neural Networks (ResNeXt)
+![ResNeXt banner](../assets/banners/040.jpg)
 [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/resnext-aggregated-residual-transformations)
 
-
-**arXiv:** [https://arxiv.org/abs/1611.05431](https://arxiv.org/abs/1611.05431)
-
-**Authors:** Saining Xie, Ross Girshick, Piotr Dollár, Zhuowen Tu, Kaiming He (UC San Diego / Facebook AI Research)
-**Published:** CVPR 2017
+- **Paper:** [Aggregated Residual Transformations for Deep Neural Networks](https://arxiv.org/abs/1611.05431)
+- **Authors:** Saining Xie, Ross Girshick, Piotr Dollár, Zhuowen Tu, Kaiming He
+- **Lab, year:** UC San Diego and Facebook AI Research, 2016 (CVPR 2017)
+- **Video:** YouTube Short coming on 20 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
