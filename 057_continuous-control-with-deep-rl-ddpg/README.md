@@ -10,7 +10,7 @@ permalink: "/057_continuous-control-with-deep-rl-ddpg/"
 - **Paper:** [Continuous control with deep reinforcement learning](https://arxiv.org/abs/1509.02971)
 - **Authors:** Timothy P. Lillicrap, Jonathan J. Hunt, Alexander Pritzel, Nicolas Heess, Tom Erez, Yuval Tassa, David Silver, Daan Wierstra
 - **Lab, year:** Google DeepMind, 2015 (ICLR 2016)
-- **Video:** YouTube Short coming on 9 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/3_95ZtriDp4) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 

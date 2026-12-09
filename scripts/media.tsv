@@ -53,7 +53,7 @@ num	short	banner	status	shorts_url	release_date
 028	WGAN-GP	assets/banners/028.jpg	public	https://youtube.com/shorts/BHus5Hlt2UI	2026-12-06
 056	TRPO	assets/banners/056.jpg	public	https://youtube.com/shorts/855Wlh4NT0k	2026-12-07
 037	DenseNet	assets/banners/037.jpg	private		2026-12-08
-057	DDPG	assets/banners/057.jpg	private		2026-12-09
+057	DDPG	assets/banners/057.jpg	public	https://youtube.com/shorts/3_95ZtriDp4	2026-12-09
 058	PPO	assets/banners/058.jpg	private		2026-12-10
 066	DeepWalk	assets/banners/066.jpg	private		2026-12-12
 063	RLHF (Human Prefs)	assets/banners/063.jpg	private		2026-12-11
