@@ -49,10 +49,12 @@ A: Yes, for many tasks. In some simpler tasks, learning from pixels was just as 
 
 2. Silver, D., Lever, G., Heess, N., Degris, T., Wierstra, D., & Riedmiller, M. (2014). *Deterministic Policy Gradient Algorithms.* ICML 2014. The DPG algorithm that DDPG builds on (Section 3).
 
-3. Mnih, V., et al. (2013). *Playing Atari with Deep Reinforcement Learning.* [arXiv:1312.5602](https://arxiv.org/abs/1312.5602) The source of the replay buffer and target network ideas (Section 3).
+3. Mnih, V., et al. (2013). *Playing Atari with Deep Reinforcement Learning.* [arXiv:1312.5602](https://arxiv.org/abs/1312.5602) The source of the replay buffer (Section 3).
 
-4. Ioffe, S., & Szegedy, C. (2015). *Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift.* [arXiv:1502.03167](https://arxiv.org/abs/1502.03167) Used to handle inputs with different scales (Section 3).
+4. Mnih, V., Kavukcuoglu, K., Silver, D., et al. (2015). *Human-level control through deep reinforcement learning.* Nature, 518(7540), 529–533. [doi:10.1038/nature14236](https://doi.org/10.1038/nature14236) The source of the target network idea (Section 3).
 
-5. Uhlenbeck, G. E., & Ornstein, L. S. (1930). *On the Theory of the Brownian Motion.* Physical Review, 36(5), 823. The noise process used for exploration (Section 3).
+5. Ioffe, S., & Szegedy, C. (2015). *Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift.* [arXiv:1502.03167](https://arxiv.org/abs/1502.03167) Used to handle inputs with different scales (Section 3).
+
+6. Uhlenbeck, G. E., & Ornstein, L. S. (1930). *On the Theory of the Brownian Motion.* Physical Review, 36(5), 823. The noise process used for exploration (Section 3).
 
 **Citation count:** about 18,600 ([OpenAlex](https://openalex.org/W2173248099), 18,561 when checked on 3 December 2026).
