@@ -10,7 +10,7 @@ permalink: "/058_proximal-policy-optimization-algorithms-ppo/"
 - **Paper:** [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347)
 - **Authors:** John Schulman, Filip Wolski, Prafulla Dhariwal, Alec Radford, Oleg Klimov
 - **Lab, year:** OpenAI, 2017 (arXiv)
-- **Video:** YouTube Short coming on 10 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/zbKrWviYBxI) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
