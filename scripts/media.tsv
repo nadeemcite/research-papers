@@ -56,7 +56,7 @@ num	short	banner	status	shorts_url	release_date
 057	DDPG	assets/banners/057.jpg	public	https://youtube.com/shorts/3_95ZtriDp4	2026-12-09
 058	PPO	assets/banners/058.jpg	public	https://youtube.com/shorts/zbKrWviYBxI	2026-12-10
 066	DeepWalk	assets/banners/066.jpg	private		2026-12-12
-063	RLHF (Human Prefs)	assets/banners/063.jpg	private		2026-12-11
+063	RLHF (Human Prefs)	assets/banners/063.jpg	public	https://youtube.com/shorts/BJ6zyuPyHKE	2026-12-11
 065	node2vec	assets/banners/065.jpg	private		2026-12-13
 067	GCN	assets/banners/067.jpg	private		2026-12-14
 068	GAT	assets/banners/068.jpg	private		2026-12-15

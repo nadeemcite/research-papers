@@ -10,7 +10,7 @@ permalink: "/063_deep-rl-from-human-preferences/"
 - **Paper:** [Deep Reinforcement Learning from Human Preferences](https://arxiv.org/abs/1706.03741)
 - **Authors:** Paul F. Christiano, Jan Leike, Tom B. Brown, Miljan Martic, Shane Legg, Dario Amodei
 - **Lab, year:** OpenAI and DeepMind, 2017 (NIPS 2017, now NeurIPS)
-- **Video:** YouTube Short coming on 11 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/BJ6zyuPyHKE) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
