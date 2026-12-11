@@ -10,7 +10,7 @@ permalink: "/037_densely-connected-convolutional-networks-densenet/"
 - **Paper:** [Densely Connected Convolutional Networks](https://arxiv.org/abs/1608.06993)
 - **Authors:** Gao Huang, Zhuang Liu, Laurens van der Maaten, Kilian Q. Weinberger
 - **Lab, year:** Cornell University, Tsinghua University and Facebook AI Research, 2016 (CVPR 2017)
-- **Video:** YouTube Short coming on 8 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/pTe1KHmx3fA) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
