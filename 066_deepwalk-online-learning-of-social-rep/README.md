@@ -10,7 +10,7 @@ permalink: "/066_deepwalk-online-learning-of-social-rep/"
 - **Paper:** [DeepWalk: Online Learning of Social Representations](https://arxiv.org/abs/1403.6652)
 - **Authors:** Bryan Perozzi, Rami Al-Rfou, Steven Skiena
 - **Lab, year:** Stony Brook University, 2014 (KDD 2014)
-- **Video:** YouTube Short coming on 12 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/qy4Cz3ZGLYs) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
