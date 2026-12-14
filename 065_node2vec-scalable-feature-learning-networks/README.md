@@ -10,7 +10,7 @@ permalink: "/065_node2vec-scalable-feature-learning-networks/"
 - **Paper:** [node2vec: Scalable Feature Learning for Networks](https://arxiv.org/abs/1607.00653)
 - **Authors:** Aditya Grover, Jure Leskovec
 - **Lab, year:** Stanford University, 2016 (KDD 2016)
-- **Video:** YouTube Short coming on 13 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/NXZGGz4lr0A) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
