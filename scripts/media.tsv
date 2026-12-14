@@ -58,7 +58,7 @@ num	short	banner	status	shorts_url	release_date
 066	DeepWalk	assets/banners/066.jpg	public	https://youtube.com/shorts/qy4Cz3ZGLYs	2026-12-12
 063	RLHF (Human Prefs)	assets/banners/063.jpg	public	https://youtube.com/shorts/BJ6zyuPyHKE	2026-12-11
 065	node2vec	assets/banners/065.jpg	public	https://youtube.com/shorts/NXZGGz4lr0A	2026-12-13
-067	GCN	assets/banners/067.jpg	private		2026-12-14
+067	GCN	assets/banners/067.jpg	public	https://youtube.com/shorts/vtvFguEbKtQ	2026-12-14
 068	GAT	assets/banners/068.jpg	private		2026-12-15
 041	CapsNet	assets/banners/041.jpg	private		2026-12-17
 012	Bahdanau Attention	assets/banners/012.jpg	private		2026-12-18

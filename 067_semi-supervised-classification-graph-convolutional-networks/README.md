@@ -10,7 +10,7 @@ permalink: "/067_semi-supervised-classification-graph-convolutional-networks/"
 - **Paper:** [Semi-Supervised Classification with Graph Convolutional Networks](https://arxiv.org/abs/1609.02907)
 - **Authors:** Thomas N. Kipf, Max Welling
 - **Lab, year:** University of Amsterdam, 2016 (ICLR 2017)
-- **Video:** YouTube Short coming on 14 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/vtvFguEbKtQ) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
