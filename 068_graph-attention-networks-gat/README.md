@@ -10,7 +10,7 @@ permalink: "/068_graph-attention-networks-gat/"
 - **Paper:** [Graph Attention Networks](https://arxiv.org/abs/1710.10903)
 - **Authors:** Petar Veličković, Guillem Cucurull, Arantxa Casanova, Adriana Romero, Pietro Liò, Yoshua Bengio
 - **Lab, year:** University of Cambridge, Centre de Visió per Computador (UAB) and Montréal Institute for Learning Algorithms, 2017 (ICLR 2018)
-- **Video:** YouTube Short coming on 15 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/--R2bMTiMpg) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
