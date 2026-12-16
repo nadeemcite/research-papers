@@ -10,7 +10,7 @@ permalink: "/039_wide-residual-networks/"
 - **Paper:** [Wide Residual Networks](https://arxiv.org/abs/1605.07146)
 - **Authors:** Sergey Zagoruyko, Nikos Komodakis
 - **Lab, year:** Université Paris-Est, École des Ponts ParisTech, 2016 (BMVC 2016)
-- **Video:** YouTube Short coming on 16 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/euO2C2g9wqI) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
