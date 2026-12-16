@@ -71,9 +71,9 @@ Depth follows the paper's convention `n = 6N + 4`, so WRN-16 has `N = 2` blocks 
 
 ## Deliberate simplifications vs. the paper
 
-- **20 epochs, not 200.** The paper uses step decay (×0.2 at epochs 60, 120, 160), batch size 128 and learning rate 0.1. The notebook uses a one-cycle schedule with peak 0.2, batch 256 and label smoothing so that the seven models train in about 24 minutes on a T4. The accuracies are lower than the paper's.
+- **20 epochs, not 200.** The paper uses step decay (×0.2 at epochs 60, 120, 160), batch size 128 and learning rate 0.1. The notebook uses a one-cycle schedule with peak 0.2, batch 256 and label smoothing so that the seven models train in about 23 minutes on a T4. The accuracies are lower than the paper's.
 - **Mixed precision and GPU-side augmentation** for speed.
-- **Largest model WRN-16-8.** The paper's best CIFAR-10 model is WRN-28-10 (3.89% error with dropout).
+- **Largest model WRN-16-8.** WRN-28-10 is the best CIFAR-10 model in the main comparison (3.89% with dropout, Table 6); the paper's best single-run result is WRN-40-10 with dropout, 3.8% (Table 9).
 - **No dropout in the main comparison,** and no SVHN, COCO or ImageNet experiments.
 - **One seed per model.** The paper reports medians over 5 runs; differences of a few tenths of a point here are noise.
 - **No ResNet-1001 baseline,** so the paper's comparison with very deep thin networks is not reproduced. The notebook tests the width-vs-depth idea at small scale.

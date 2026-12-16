@@ -14,11 +14,11 @@ permalink: "/039_wide-residual-networks/"
 
 ## Summary
 
-The paper makes residual networks wider instead of deeper. A WRN-n-k has n layers and k times more channels per residual block than a standard ResNet. A 16-layer WRN-16-8 reached 4.27% error on CIFAR-10 and WRN-28-10 reached 4.00%, against 4.92% for the 1001-layer pre-activation ResNet (Section 3, Table 5). With dropout between the two convolutions of each block, WRN-28-10 reached 3.89% on CIFAR-10 and WRN-16-8 reached 1.54% on SVHN (Section 3, Table 6). WRN-40-4, at about the same accuracy as ResNet-1001, was 8 times faster to train (Section 3).
+The paper makes residual networks wider instead of deeper. A WRN-n-k has n layers and k times more channels per residual block than a standard ResNet. A 16-layer WRN-16-8 reached 4.27% error on CIFAR-10 and WRN-28-10 reached 4.00%, against 4.92% for the 1001-layer pre-activation ResNet (Section 3, Table 5). With dropout between the two convolutions of each block, WRN-28-10 reached 3.89% on CIFAR-10 and WRN-16-8 reached 1.54% on SVHN (Section 3, Table 9). WRN-40-4, at about the same accuracy as ResNet-1001, was 8 times faster to train (Section 3).
 
 ## What Problem Does It Solve
 
-Very deep residual networks gain little from extra depth: "each fraction of a percent of improved accuracy costs nearly doubling the number of layers", and they suffer from "diminishing feature reuse", which makes them very slow to train (Section 1). Because gradients can flow through the identity shortcuts, many blocks may learn very little. The paper asks how wide residual blocks should be and shows that widening them is a more effective way to improve accuracy than adding depth (Section 1).
+Very deep residual networks gain little from extra depth: "each fraction of a percent of improved accuracy costs nearly doubling the number of layers", and they suffer from "diminishing feature reuse", which makes them very slow to train (Abstract). Because gradients can flow through the identity shortcuts, many blocks may learn very little. The paper asks how wide residual blocks should be and shows that widening them is a more effective way to improve accuracy than adding depth (Section 1).
 
 ## Core Idea
 

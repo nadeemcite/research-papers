@@ -35,7 +35,7 @@ nav_order: 2
 
 **Q5: What is the practical takeaway?**
 
-(Section 3) The authors found that widening is a more effective way to improve a residual network than adding depth, and that wide networks run faster on a GPU because wide layers parallelise better. Their best CIFAR-10 result is WRN-28-10 and their best SVHN result is WRN-16-8. They also found that depth is not free: with k = 8 or 10, going from 16 to 28 layers helped, but at 40 layers accuracy decreased (WRN-40-8 lost to WRN-22-8).
+(Section 3) The authors found that widening is a more effective way to improve a residual network than adding depth, and that wide networks run faster on a GPU because wide layers parallelise better. WRN-28-10 is the best CIFAR-10 model in the main comparison (3.89% with dropout, Table 6); the paper's best single-run result is WRN-40-10 with dropout, 3.8% (Table 9). Their best SVHN result is WRN-16-8 with dropout, 1.54% (Table 9). They also found that depth is not free: with k = 8 or 10, going from 16 to 28 layers helped, but at 40 layers accuracy decreased (WRN-40-8 lost to WRN-22-8).
 
 ## Common Misconceptions
 
@@ -45,7 +45,7 @@ nav_order: 2
 
 3. **"Dropout in ResNets always helps."** Not always. The paper's dropout sits between the convolutions, not on the shortcut, and it helped most on SVHN. It also found a small loss for WRN-16-4 on CIFAR-10 (Table 6). It reports gains for both thin and wide networks, so it is not only for wide ones.
 
-4. **"WRN-16-10 is the best configuration."** There is no WRN-16-10 in the paper's tables. The best CIFAR-10 result is WRN-28-10 (3.89% with dropout), and the best SVHN result is WRN-16-8 (1.54% with dropout). The 16-layer result is notable because a wide 16-layer network matches a 1000-layer thin one, not because it is the best WRN.
+4. **"WRN-16-10 is the best configuration."** WRN-16-10 is in Table 4 at 4.56% CIFAR-10 error, worse than WRN-28-10's 4.17% in the same table. The best CIFAR-10 result is WRN-40-10 with dropout, 3.8% (Table 9), and the best SVHN result is WRN-16-8 with dropout, 1.54% (Table 9). The 16-layer result is notable because a wide 16-layer network matches a 1000-layer thin one, not because it is the best WRN.
 
 ## Real Citations
 
