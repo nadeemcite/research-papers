@@ -26,8 +26,8 @@ For each edge from j to i, the model computes a score e_ij = LeakyReLU(aᵀ[W h_
 
 ## Key Method Details
 
-- **Transductive model:** layer 1 has K = 8 heads with F′ = 8 features each (64 in total) and ELU; layer 2 has one head with C outputs and softmax (Section 3.3).
-- **Regularisation:** L2 with λ = 0.0005, and dropout p = 0.6 on both layers' inputs and on the attention coefficients (Section 3.3).
+- **Transductive model (Cora/Citeseer):** layer 1 has K = 8 heads with F′ = 8 features each (64 in total) and ELU; layer 2 has one head with C outputs and softmax. For Pubmed the output layer has K = 8 heads (Section 3.3).
+- **Regularisation (Cora/Citeseer):** L2 with λ = 0.0005 (0.001 for Pubmed), and dropout p = 0.6 on both layers' inputs and on the attention coefficients (Section 3.3).
 - **Training:** Glorot initialisation, Adam with learning rate 0.005 (0.01 for Pubmed), early stopping with patience 100 (Section 3.3).
 - **Cost:** one head costs O(\|V\|FF′ + \|E\|F′), on par with GCN, with no eigendecompositions (Section 2.2).
 - **Attention helps on PPI:** the same architecture with constant attention (Const-GAT) scored 0.934 against 0.973 for GAT (Section 3.4, Table 3).

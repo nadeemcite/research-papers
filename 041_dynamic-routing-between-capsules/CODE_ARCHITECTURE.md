@@ -52,7 +52,7 @@ The notebook builds a scaled-down CapsNet in PyTorch (squashing, PrimaryCaps, Di
 - **10.3:** for the first correctly classified test image (a 7), each of its 8 capsule dimensions is changed by 11 values from −0.25 to +0.25 and decoded (as in Figure 4).
 
 ### 11. Summary (cell 27)
-- What the saved run shows: 98.12% test accuracy (1.88% error) after 5 epochs, still rising; not comparable with the paper's 0.25%; blurry but recognisable reconstructions (mean squared error 33.13 per image); dimensions 2 and 3 of the digit-7 capsule visibly change stroke thickness and size.
+- What the saved run shows: 98.12% test accuracy (1.88% error) after 5 epochs, still rising; not comparable with the paper's 0.25%; blurry but recognisable reconstructions (mean squared error 33.13 per image); mainly dimensions 2 and 3 of the digit-7 capsule change stroke thickness and size (dimension 7 also distorts it at +0.20 and +0.25).
 
 ## Data Flow & Shapes
 

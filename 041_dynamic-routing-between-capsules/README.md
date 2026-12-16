@@ -45,7 +45,7 @@ Each lower-level capsule i multiplies its output u_i by a weight matrix W_ij to 
 - **The model trains:** test accuracy rose every epoch, from 95.62% to 98.12% (test error 1.88%) after 5 epochs, and was still improving when training stopped.
 - **Not comparable with the paper:** the paper's 0.25% comes from a much larger model trained on all 60,000 shifted images, and the notebook has no CNN baseline.
 - **Reconstructions:** the 10 test digits shown are all classified correctly and reconstructed as blurry but recognisable digits; the mean sum of squared error is 33.13 per image.
-- **Perturbations:** for one digit 7, changing dimensions 2 and 3 visibly changes stroke thickness and size; the other dimensions change the image only slightly.
+- **Perturbations:** for one digit 7, mainly dimensions 2 and 3 change the image, visibly altering stroke thickness and size; dimension 7 also distorts it at +0.20 and +0.25, and the other dimensions change it only slightly.
 
 ## Influence
 
