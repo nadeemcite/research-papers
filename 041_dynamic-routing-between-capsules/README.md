@@ -10,7 +10,7 @@ permalink: "/041_dynamic-routing-between-capsules/"
 - **Paper:** [Dynamic Routing Between Capsules](https://arxiv.org/abs/1710.09829)
 - **Authors:** Sara Sabour, Nicholas Frosst, Geoffrey E. Hinton
 - **Lab, year:** Google Brain Toronto, 2017 (NIPS 2017)
-- **Video:** YouTube Short coming on 17 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/yn4x9YAfxNE) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
