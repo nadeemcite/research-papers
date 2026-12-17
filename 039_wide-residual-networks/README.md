@@ -14,7 +14,7 @@ permalink: "/039_wide-residual-networks/"
 
 ## Summary
 
-The paper makes residual networks wider instead of deeper. A WRN-n-k has n layers and k times more channels per residual block than a standard ResNet. A 16-layer WRN-16-8 reached 4.27% error on CIFAR-10 and WRN-28-10 reached 4.00%, against 4.92% for the 1001-layer pre-activation ResNet (Section 3, Table 5). With dropout between the two convolutions of each block, WRN-28-10 reached 3.89% on CIFAR-10 and WRN-16-8 reached 1.54% on SVHN (Section 3, Table 9). WRN-40-4, at about the same accuracy as ResNet-1001, was 8 times faster to train (Section 3).
+The paper makes residual networks wider instead of deeper. A WRN-n-k has n layers and k times more channels per residual block than a standard ResNet. A 16-layer WRN-16-8 reached 4.27% error on CIFAR-10 and WRN-28-10 reached 4.00%, against 4.92% for the 1001-layer pre-activation ResNet (Section 3, Table 5). With dropout between the two convolutions of each block, WRN-28-10 reached 3.89% on CIFAR-10 (Section 3, Table 6), and the paper's best results were 3.8% on CIFAR-10 for WRN-40-10 and 1.54% on SVHN for WRN-16-8 (Table 9). WRN-40-4, at about the same accuracy as ResNet-1001, was 8 times faster to train (Section 3).
 
 ## What Problem Does It Solve
 
