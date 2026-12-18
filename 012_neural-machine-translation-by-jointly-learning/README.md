@@ -10,7 +10,7 @@ permalink: "/012_neural-machine-translation-by-jointly-learning/"
 - **Paper:** [Neural Machine Translation by Jointly Learning to Align and Translate](https://arxiv.org/abs/1409.0473)
 - **Authors:** Dzmitry Bahdanau, Kyunghyun Cho, Yoshua Bengio
 - **Lab, year:** Jacobs University Bremen and Université de Montréal, 2014 (ICLR 2015)
-- **Video:** YouTube Short coming on 18 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/93SYU7I5Hig) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
