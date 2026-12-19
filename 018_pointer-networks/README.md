@@ -10,7 +10,7 @@ permalink: "/018_pointer-networks/"
 - **Paper:** [Pointer Networks](https://arxiv.org/abs/1506.03134)
 - **Authors:** Oriol Vinyals, Meire Fortunato, Navdeep Jaitly
 - **Lab, year:** Google Brain and UC Berkeley, 2015 (NIPS 2015, now NeurIPS)
-- **Video:** YouTube Short coming on 19 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/vqqVZXmuNoY) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
