@@ -10,7 +10,7 @@ permalink: "/015_neural-turing-machines/"
 - **Paper:** [Neural Turing Machines](https://arxiv.org/abs/1410.5401)
 - **Authors:** Alex Graves, Greg Wayne, Ivo Danihelka
 - **Lab, year:** Google DeepMind, 2014
-- **Video:** YouTube Short coming on 21 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/KWF_vEaDiDs) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 

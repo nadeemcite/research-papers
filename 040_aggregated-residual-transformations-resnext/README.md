@@ -10,7 +10,7 @@ permalink: "/040_aggregated-residual-transformations-resnext/"
 - **Paper:** [Aggregated Residual Transformations for Deep Neural Networks](https://arxiv.org/abs/1611.05431)
 - **Authors:** Saining Xie, Ross Girshick, Piotr Dollár, Zhuowen Tu, Kaiming He
 - **Lab, year:** UC San Diego and Facebook AI Research, 2016 (CVPR 2017)
-- **Video:** YouTube Short coming on 20 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/EPFHAC1HuLY) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
