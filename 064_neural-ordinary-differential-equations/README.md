@@ -6,6 +6,8 @@ permalink: "/064_neural-ordinary-differential-equations/"
 # Neural Ordinary Differential Equations
 [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/neural-ordinary-differential-equations)
 
+**Video:** [Watch the YouTube Short](https://youtube.com/shorts/EB2zDdGdebQ) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+
 
 **Paper:** Ricky T. Q. Chen, Yulia Rubanova, Jesse Bettencourt, David Duvenaud. *Neural Ordinary Differential Equations*. NeurIPS 2018. [arXiv:1806.07366](https://arxiv.org/abs/1806.07366)
 

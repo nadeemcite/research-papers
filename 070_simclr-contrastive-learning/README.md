@@ -6,6 +6,8 @@ permalink: "/070_simclr-contrastive-learning/"
 # SimCLR: A Simple Framework for Contrastive Learning of Visual Representations
 [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/simclr-a-simple-framework-for-contrastive-learning)
 
+**Video:** [Watch the YouTube Short](https://youtube.com/shorts/MOnVVgcVmqg) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+
 
 **arXiv:** [https://arxiv.org/abs/2002.05709](https://arxiv.org/abs/2002.05709)
 
