@@ -10,7 +10,7 @@ permalink: "/016_memory-networks/"
 - **Paper:** [Memory Networks](https://arxiv.org/abs/1410.3916)
 - **Authors:** Jason Weston, Sumit Chopra, Antoine Bordes
 - **Lab, year:** Facebook AI Research, 2014 (ICLR 2015)
-- **Video:** YouTube Short coming on 22 Dec 2026 on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+- **Video:** [Watch the YouTube Short](https://youtube.com/shorts/9unPyTSbLCI) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
 
 ## Summary
 
