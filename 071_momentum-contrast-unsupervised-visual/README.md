@@ -7,6 +7,9 @@ permalink: "/071_momentum-contrast-unsupervised-visual/"
 [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/moco-unsupervised-visual-representation-learning)
 
 
+**Video:** [Watch the YouTube Short](https://youtube.com/shorts/qJgSmCerM0A) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+
+
 **arXiv:** [1911.05722](https://arxiv.org/abs/1911.05722)  
 **Authors:** Kaiming He, Haoqi Fan, Yuxin Wu, Saining Xie, Ross Girshick (Facebook AI Research)  
 **Published:** November 2019, CVPR 2020  
