@@ -7,6 +7,9 @@ permalink: "/072_bootstrap-your-own-latent-byol/"
 [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/bootstrap-your-own-latent-byol)
 
 
+**Video:** [Watch the YouTube Short](https://youtube.com/shorts/4CyYdouqJbI) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+
+
 **arXiv:** [2006.07733](https://arxiv.org/abs/2006.07733)  
 **Authors:** Jean-Bastien Grill, Florian Strub, Florent Altché, Corentin Tallec, Pierre H. Richemond, Elena Buchatskaya, Carl Doersch, Bernardo Avila Pires, Zhaohan Daniel Guo, Mohammad Gheshlaghi Azar, Bilal Piot, Koray Kavukcuoglu, Rémi Munos, Michal Valko (DeepMind)  
 **Published:** June 2020, NeurIPS 2020  
