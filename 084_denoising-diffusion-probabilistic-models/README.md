@@ -58,6 +58,15 @@ OpenAlex lists about 20,800 citations ([20,776 when checked on 19 November 2026]
 
 ---
 
+## Related papers in this repo
+
+These three papers show how diffusion models generate images, how to sample faster, and how to reduce the cost of high-resolution generation:
+
+- [DDIM (2020)](../085_denoising-diffusion-implicit-models/README.md): Uses non-Markovian diffusion processes with the same training objective as DDPM. The paper reports image generation 10 to 50 times faster in wall-clock time. ([arXiv](https://arxiv.org/abs/2010.02502) · [YouTube Short](https://youtube.com/shorts/d6eC8fEv1yM))
+- [Latent Diffusion (2021)](../086_high-resolution-latent-diffusion/README.md): Runs diffusion in the latent space of a pretrained autoencoder instead of directly on pixels, reducing computational cost. Cross-attention lets it condition generation on inputs such as text. ([arXiv](https://arxiv.org/abs/2112.10752) · [YouTube Short](https://youtube.com/shorts/pxrWmvl_TsI))
+
+---
+
 ## Resources
 
 | File | Description |

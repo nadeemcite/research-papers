@@ -56,6 +56,15 @@ OpenAlex lists about 11,200 citations ([11,182 when checked on 23 November 2026]
 
 ---
 
+## Related papers in this repo
+
+These three papers show how diffusion models generate images, how to sample faster, and how to reduce the cost of high-resolution generation:
+
+- [DDPM (2020)](../084_denoising-diffusion-probabilistic-models/README.md): Generates images with diffusion probabilistic models trained on a weighted variational bound, which the paper connects to denoising score matching. ([arXiv](https://arxiv.org/abs/2006.11239) · [YouTube Short](https://youtube.com/shorts/evsPMOWw4ec))
+- [Latent Diffusion (2021)](../086_high-resolution-latent-diffusion/README.md): Runs diffusion in the latent space of a pretrained autoencoder instead of directly on pixels, reducing computational cost. Cross-attention lets it condition generation on inputs such as text. ([arXiv](https://arxiv.org/abs/2112.10752) · [YouTube Short](https://youtube.com/shorts/pxrWmvl_TsI))
+
+---
+
 ## Resources
 
 | File | Description |

@@ -64,6 +64,15 @@ OpenAlex lists about 38,800 citations ([38,783 when checked on 3 December 2026](
 
 ---
 
+## Related papers in this repo
+
+These three papers show how diffusion models generate images, how to sample faster, and how to reduce the cost of high-resolution generation:
+
+- [DDPM (2020)](../084_denoising-diffusion-probabilistic-models/README.md): Generates images with diffusion probabilistic models trained on a weighted variational bound, which the paper connects to denoising score matching. ([arXiv](https://arxiv.org/abs/2006.11239) · [YouTube Short](https://youtube.com/shorts/evsPMOWw4ec))
+- [DDIM (2020)](../085_denoising-diffusion-implicit-models/README.md): Uses non-Markovian diffusion processes with the same training objective as DDPM. The paper reports image generation 10 to 50 times faster in wall-clock time. ([arXiv](https://arxiv.org/abs/2010.02502) · [YouTube Short](https://youtube.com/shorts/d6eC8fEv1yM))
+
+---
+
 ## Resources
 
 | File | Description |
