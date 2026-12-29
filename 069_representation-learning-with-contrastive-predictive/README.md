@@ -46,6 +46,16 @@ CPC introduced the **InfoNCE loss**, which became one of the most influential lo
 
 ---
 
+## Related papers in this repo
+
+These four papers approach learning without labels in different ways. In order of first publication:
+
+- [MoCo (2019)](../071_momentum-contrast-unsupervised-visual/README.md): Treats contrastive learning as a dictionary lookup, using a queue of encoded samples and a moving-average encoder to keep a large, consistent dictionary. ([arXiv](https://arxiv.org/abs/1911.05722) · [YouTube Short](https://youtube.com/shorts/qJgSmCerM0A))
+- [SimCLR (2020)](../070_simclr-contrastive-learning/README.md): Learns visual representations without a specialized architecture or a memory bank. The paper studies how combinations of data augmentations, a nonlinear projection and larger batches affect the result. ([arXiv](https://arxiv.org/abs/2002.05709) · [YouTube Short](https://youtube.com/shorts/MOnVVgcVmqg))
+- [BYOL (2020)](../072_bootstrap-your-own-latent-byol/README.md): Trains an online network to predict the representation produced by a slowly updated target network for another augmented view of the same image, without negative pairs. ([arXiv](https://arxiv.org/abs/2006.07733) · [YouTube Short](https://youtube.com/shorts/4CyYdouqJbI))
+
+---
+
 ## Resources
 
 **Kaggle Notebook:** [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/069-contrastive-predictive-coding)

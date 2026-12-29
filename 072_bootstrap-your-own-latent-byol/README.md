@@ -46,6 +46,16 @@ BYOL was a landmark paper that challenged the prevailing assumption that negativ
 
 ---
 
+## Related papers in this repo
+
+These four papers approach learning without labels in different ways. In order of first publication:
+
+- [CPC (2018)](../069_representation-learning-with-contrastive-predictive/README.md): Learns representations by predicting future latent vectors and distinguishing the actual future from negative samples. It was evaluated on speech, images, text and reinforcement learning. ([arXiv](https://arxiv.org/abs/1807.03748))
+- [MoCo (2019)](../071_momentum-contrast-unsupervised-visual/README.md): Treats contrastive learning as a dictionary lookup, using a queue of encoded samples and a moving-average encoder to keep a large, consistent dictionary. ([arXiv](https://arxiv.org/abs/1911.05722) · [YouTube Short](https://youtube.com/shorts/qJgSmCerM0A))
+- [SimCLR (2020)](../070_simclr-contrastive-learning/README.md): Learns visual representations without a specialized architecture or a memory bank. The paper studies how combinations of data augmentations, a nonlinear projection and larger batches affect the result. ([arXiv](https://arxiv.org/abs/2002.05709) · [YouTube Short](https://youtube.com/shorts/MOnVVgcVmqg))
+
+---
+
 ## Resources
 
 **Kaggle Notebook:** [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/bootstrap-your-own-latent-byol)

@@ -39,6 +39,16 @@ MoCo was a landmark in self-supervised learning. It was one of the first methods
 
 ---
 
+## Related papers in this repo
+
+These four papers approach learning without labels in different ways. In order of first publication:
+
+- [CPC (2018)](../069_representation-learning-with-contrastive-predictive/README.md): Learns representations by predicting future latent vectors and distinguishing the actual future from negative samples. It was evaluated on speech, images, text and reinforcement learning. ([arXiv](https://arxiv.org/abs/1807.03748))
+- [SimCLR (2020)](../070_simclr-contrastive-learning/README.md): Learns visual representations without a specialized architecture or a memory bank. The paper studies how combinations of data augmentations, a nonlinear projection and larger batches affect the result. ([arXiv](https://arxiv.org/abs/2002.05709) · [YouTube Short](https://youtube.com/shorts/MOnVVgcVmqg))
+- [BYOL (2020)](../072_bootstrap-your-own-latent-byol/README.md): Trains an online network to predict the representation produced by a slowly updated target network for another augmented view of the same image, without negative pairs. ([arXiv](https://arxiv.org/abs/2006.07733) · [YouTube Short](https://youtube.com/shorts/4CyYdouqJbI))
+
+---
+
 ## Resources
 
 **Kaggle Notebook:** [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/moco-unsupervised-visual-representation-learning)
