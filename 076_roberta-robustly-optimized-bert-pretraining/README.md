@@ -7,6 +7,9 @@ permalink: "/076_roberta-robustly-optimized-bert-pretraining/"
 [![Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://www.kaggle.com/code/nadymsazad/roberta-robustly-optimized-bert-pretraining)
 
 
+**Video:** [Watch the YouTube Short](https://youtube.com/shorts/K-yNJ2h9olQ) on [Backprop Daily](https://www.youtube.com/@BackpropDaily)
+
+
 **Paper:** Liu, Y., Ott, M., Goyal, N., Du, J., Joshi, M., Chen, D., Levy, O., Lewis, M., Zettlemoyer, L., & Stoyanov, V. (2019). *RoBERTa: A Robustly Optimized BERT Pretraining Approach*. arXiv:1907.11692.
 
 **arXiv:** https://arxiv.org/abs/1907.11692
